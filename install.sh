@@ -66,9 +66,6 @@ install_chub() {
   fi
 }
 
-# Pin installs to ~/.agents/skills only. `cline` (also warp/zed/dexto) uses that
-# globalSkillsDir. Do NOT use `--all`: it expands to `--agent '*'`, which fans
-# out symlinks into dozens of agent dirs.
 add_skills() {
   local source="$1" skill
   shift
@@ -87,7 +84,6 @@ install_core() {
   add_skills pbakaus/impeccable impeccable
   add_skills cloudflare/skills cloudflare wrangler
   add_skills shigurelab/gh-llm github-conversation
-  add_skills spore-lang/spore spore-language
   add_skills kucherenko/jscpd dry-refactoring
 }
 
@@ -125,6 +121,11 @@ main() {
   done
   if [[ " $* " == *" all "* ]]; then
     set -- web expo cloudflare mail video
+  fi
+
+  if [[ ! "$SKILLS_AGENT" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]; then
+    echo "SKILLS_AGENT must name one agent" >&2
+    return 2
   fi
 
   ensure_vite
