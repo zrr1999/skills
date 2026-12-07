@@ -3,7 +3,6 @@
 require "fileutils"
 require "tmpdir"
 require_relative "check-skills"
-require_relative "check-message"
 
 def rejects(label)
   yield
@@ -61,10 +60,10 @@ Dir.mktmpdir do |root|
   end
 end
 
-["✨ feat(pilot): add routing", "🐛 fix(vet): restore checks", "📝 docs: update examples",
- "🔧 chore(ci): update hooks"].each { |s| Message.check(s, title: true) }
-["feat(pilot): add", "✨ feat: add", "🐛 feat(vet): fix", "📝 docs:  ", "📝 docs: 更新",
- "📝 docs: add\nunexpected", "📝 docs: update 示例", "✨ feat(unknown-skill): add"].each do |s|
-  rejects(s) { Message.check(s, title: true) }
+["✨ feat(pilot): add routing", "🐛 fix(vet)!: restore checks", "📝 docs: update examples",
+ "⬆️ deps: update hooks"].each { |s| Skills.check_subject(s, title: true) }
+["✨ feat: add", "🐛 fix(../pilot): fix", "📝 docs: 更新", "📝 docs: update 示例",
+ "✨ feat(unknown-skill): add"].each do |s|
+  rejects(s) { Skills.check_subject(s, title: true) }
 end
-Message.check("🐛 fix(pilot): 修复路由")
+Skills.check_subject("🐛 fix(pilot): 修复路由")

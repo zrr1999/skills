@@ -13,6 +13,20 @@ module Skills
     value.is_a?(String) && value.match?(/[^[:space:]]/)
   end
 
+  # ZenDev handles syntax and emoji.
+  def self.check_subject(subject, title: false)
+    header, _, text = subject.partition(" ").last.partition(": ")
+    if header.match?(/\A(?:feat|fix)\b/)
+      name = header[/\(([^()]+)\)!?\z/, 1]
+      unless name && NAME.match?(name) && File.file?("skills/#{name}/SKILL.md")
+        raise "Use an existing skill name as the feat/fix scope"
+      end
+    end
+    if title && (!text.match?(/\A[A-Za-z]/) || text.match?(/[\p{Han}\p{Kana}\p{Hiragana}\p{Hangul}]/))
+      raise "Use an English PR title starting with a verb"
+    end
+  end
+
   def self.check_eval(path, name)
     data = JSON.parse(File.read(path))
     unless data.is_a?(Hash) && data["skill_name"] == name &&
@@ -87,8 +101,16 @@ end
 
 if $PROGRAM_NAME == __FILE__
   begin
-    Dir.chdir(File.expand_path("..", __dir__)) { Skills.check }
-  rescue RuntimeError, SystemCallError, Psych::Exception, JSON::ParserError => e
+    Dir.chdir(File.expand_path("..", __dir__)) do
+      if ARGV.first == "--commit-msg"
+        Skills.check_subject(File.open(ARGV.fetch(1), &:readline).chomp)
+      else
+        Skills.check
+        title = ENV["SKILLS_PR_TITLE"]
+        Skills.check_subject(title, title: true) unless title.to_s.empty?
+      end
+    end
+  rescue RuntimeError, SystemCallError, EOFError, IndexError, Psych::Exception, JSON::ParserError => e
     abort e.message
   end
 end
