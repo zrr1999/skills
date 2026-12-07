@@ -106,8 +106,8 @@ if $PROGRAM_NAME == __FILE__
         Skills.check_subject(File.open(ARGV.fetch(1), &:readline).chomp)
       else
         Skills.check
-        title = ENV["SKILLS_PR_TITLE"]
-        Skills.check_subject(title, title: true) unless title.to_s.empty?
+        title = ENV.fetch("SKILLS_PR_TITLE", "")
+        Skills.check_subject(title, title: true) unless title.empty?
       end
     end
   rescue RuntimeError, SystemCallError, EOFError, IndexError, Psych::Exception, JSON::ParserError => e
