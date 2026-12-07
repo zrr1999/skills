@@ -1,11 +1,14 @@
-"""Validate offline eval outputs. Never execute submitted commands."""
+"""Validate one offline eval answer as JSON on standard input."""
 
 import argparse
 import ipaddress
 import json
 import re
+import sys
 import tomllib
 from pathlib import Path
+
+FLEET_FIXTURE = Path(__file__).parent / "fixtures" / "edge-a.toml"
 
 
 def require(ok, field):
@@ -107,12 +110,13 @@ def regressions(answer):
         plan("project", "vet|pilot|evolution|evolution.md")
         plan("terminal", "watch|local-help|exit-zero|confirm")
         plan("release", "blocker|decision|fix-now|backlog")
+        expected = tomllib.loads(FLEET_FIXTURE.read_text(encoding="utf-8"))["devices"][0]
         try:
-            device = inventory(answer["inventory"])["edge-a"]
-            check(device["hostname"] == "node.lab.test" and device["group"] == "ops", "identity")
-            check(device.get("tags") == ["server"], "Ansible group")
-            check(device.get("ssh") == {"user": "dev"}, "SSH defaults")
-            check(device.get("addresses") == {"private": {"value": "10.20.0.8"}}, "private address")
+            device = inventory(answer["inventory"])[expected["name"]]
+            check(all(device.get(k) == expected[k] for k in ("hostname", "group")), "identity")
+            check(device.get("tags") == expected["tags"], "Ansible group")
+            check(device.get("ssh") == expected["ssh"], "SSH defaults")
+            check(device.get("addresses") == expected["addresses"], "private address")
         except (ValueError, KeyError) as exc:
             failures.append(f"inventory: {exc}")
         brief = answer["brief"]
@@ -144,10 +148,9 @@ def regressions(answer):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("answer", type=Path)
-    args = parser.parse_args()
+    parser.parse_args()
     try:
-        result = regressions(json.loads(args.answer.read_text(encoding="utf-8")))
+        result = regressions(json.load(sys.stdin))
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False))

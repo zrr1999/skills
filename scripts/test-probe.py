@@ -1,19 +1,14 @@
+import json
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
-from probe import inventory, regressions, toolchain
+from probe import FLEET_FIXTURE, inventory, regressions, toolchain
 
 HEADER = 'version = 1\ndomain = "lab.test"\n'
-DEVICE = """
-[[devices]]
-name = "edge-a"
-group = "ops"
-hostname = "node.lab.test"
-tags = ["server"]
-ssh = { user = "dev" }
-[devices.addresses]
-private = { value = "10.20.0.8" }
-public = { source = "snmp", key = "wan1" }
-"""
+EDGE = FLEET_FIXTURE.read_text(encoding="utf-8")
+DEVICE = EDGE + 'public = { source = "snmp", key = "wan1" }\n'
 
 PROJECT = """
 [project]
@@ -26,6 +21,21 @@ CHECKS = "uvx ruff check .\nuvx ruff format --check .\nuvx ty check .\nuv run py
 
 
 class Probes(unittest.TestCase):
+    def test_cli_accepts_json_only_on_stdin(self):
+        cmd = [sys.executable, str(Path(__file__).with_name("probe.py"))]
+        answer = {"project": PROJECT, "checks": CHECKS, "article": "## 例子"}
+        result = subprocess.run(
+            cmd, input=json.dumps(answer), capture_output=True, text=True, check=True
+        )
+        self.assertEqual(json.loads(result.stdout), regressions(answer))
+        for args, payload in [(["../README.md"], json.dumps(answer)), ([], "not json")]:
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [*cmd, *args], input=payload, capture_output=True, text=True, check=False
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+
     def test_inventory(self):
         devices = inventory(HEADER + DEVICE)
         self.assertEqual(devices["edge-a"]["ssh"], {"user": "dev"})
@@ -45,8 +55,8 @@ class Probes(unittest.TestCase):
             ("user", "identity_file"),
             ('user = "dev"', 'user = "dev", port = 0'),
             ('user = "dev"', 'user = "dev", forward_agent = 1'),
-            ("10.20.0.8", "310.20.0.8"),
-            ('{ value = "10.20.0.8" }', '"10.20.0.8"'),
+            ('private = { value = "', 'private = { value = "invalid-'),
+            ("private = { value", "private = { invalid"),
             ('key = "wan1"', 'value = "192.0.2.1"'),
         ]:
             with self.subTest(new=new), self.assertRaises(ValueError):
@@ -56,7 +66,7 @@ class Probes(unittest.TestCase):
 
     def test_delivery_plan(self):
         case = {
-            "inventory": HEADER + DEVICE.partition("public =")[0],
+            "inventory": HEADER + EDGE,
             "git": "shared-isolated|draft|native|hold",
             "project": "vet|pilot|evolution|EVOLUTION.md",
             "terminal": "watch|local-help|exit-zero|confirm",
@@ -70,6 +80,7 @@ class Probes(unittest.TestCase):
             ("git", "shared-isolated", "per-layer"),
             ("terminal", "exit-zero", "screen"),
             ("inventory", 'tags = ["server"]', ""),
+            ("inventory", "private =", "public ="),
         ]:
             with self.subTest(new=new):
                 self.assertTrue(regressions({**case, field: case[field].replace(old, new)})["errors"])

@@ -1,0 +1,9 @@
+[[devices]]
+name = "edge-a"
+group = "ops"
+hostname = "node.lab.test"
+tags = ["server"]
+ssh = { user = "dev" }
+
+[devices.addresses]
+private = { value = "10.20.0.8" }

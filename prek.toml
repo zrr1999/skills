@@ -20,7 +20,7 @@ repo = "local"
 hooks = [
   { id = "check-evals", name = "check skill eval coverage", language = "system", entry = "bash scripts/check-evals.sh", pass_filenames = false, always_run = true },
   { id = "test-checks", name = "exercise skill and message checks", language = "system", entry = "ruby scripts/test-checks.rb", files = '^scripts/.*\.rb$', pass_filenames = false },
-  { id = "test-probe", name = "exercise offline eval probes", language = "system", entry = "python3 -B scripts/test-probe.py", files = '^(scripts/(test-)?probe\.py|evals/|skills/)', pass_filenames = false },
+  { id = "test-probe", name = "exercise offline eval probes", language = "system", entry = "python3 -B scripts/test-probe.py", files = '^(scripts/(test-)?probe\.py|scripts/fixtures/|evals/|skills/)', pass_filenames = false },
   { id = "skill-commit", name = "check skill commit scope and emoji", language = "system", entry = "ruby scripts/check-message.rb", stages = ["commit-msg"], always_run = true },
   { id = "installer-smoke", name = "check skill installer", language = "system", entry = "bash scripts/test-install.sh", files = '^(install\.sh|scripts/test-install\.sh)$', pass_filenames = false },
 ]
