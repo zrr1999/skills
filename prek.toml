@@ -19,6 +19,9 @@ hooks = [
 repo = "local"
 hooks = [
   { id = "check-evals", name = "check skill eval coverage", language = "system", entry = "bash scripts/check-evals.sh", pass_filenames = false, always_run = true },
+  { id = "test-checks", name = "exercise skill and message checks", language = "system", entry = "ruby scripts/test-checks.rb", files = '^scripts/.*\.rb$', pass_filenames = false },
+  { id = "test-probe", name = "exercise offline eval probes", language = "system", entry = "python3 -B scripts/test-probe.py", files = '^(scripts/(test-)?probe\.py|scripts/fixtures/|evals/|skills/)', pass_filenames = false },
+  { id = "skill-commit", name = "check skill scope", language = "system", entry = "ruby scripts/check-skills.rb --commit-msg", stages = ["commit-msg"], always_run = true },
   { id = "installer-smoke", name = "check skill installer", language = "system", entry = "bash scripts/test-install.sh", files = '^(install\.sh|scripts/test-install\.sh)$', pass_filenames = false },
 ]
 
@@ -45,8 +48,6 @@ hooks = [
 ]
 
 [[repos]]
-repo = "https://github.com/zrr1999/zendev"
-rev = "v0.5.0"
-hooks = [
-  { id = "zendev-message-check", args = ["--profile", "zendev"] },
-]
+repo = "https://github.com/zendev-lab/zendev"
+rev = "66d020624b6d3e318c3e5c26acab29458998b74d"  # frozen: v0.6.0
+hooks = [{ id = "zendev-message-check" }]

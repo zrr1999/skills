@@ -16,4 +16,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: zendev-lab/zendev/actions/validate-title@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        if: github.event_name == 'pull_request'
+        with:
+          text: ${{ github.event.pull_request.title }}
+      - uses: zendev-lab/zendev/actions/validate-body@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate[bot]'
+        with:
+          body: ${{ github.event.pull_request.body }}
       - uses: j178/prek-action@d607fccab750f3fa1b4dbc347eec8765a50bf9d2 # v1
+        env:
+          SKILLS_PR_TITLE: ${{ github.event.pull_request.title }}

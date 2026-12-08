@@ -8,6 +8,7 @@ trap 'rm -rf "$test_dir"' EXIT
 export INSTALL_TEST_BIN="$test_dir/bin"
 export INSTALL_TEST_LOG="$test_dir/calls"
 export INSTALL_TEST_STUB="$test_dir/stub"
+unset SKILLS_AGENT REPO_SOURCE INSTALL_TEST_FAIL
 export VP_HOME="$test_dir/vite"
 mkdir -p "$INSTALL_TEST_BIN"
 
@@ -50,7 +51,7 @@ refuse() {
   fi
 }
 
-removed='anthropics/skills|svg-assembly-animator|emil-design-eng|gh-stack|zendev-add-proposal|--all'
+removed='spore-lang/spore|spore-language|anthropics/skills|svg-assembly-animator|emil-design-eng|gh-stack|zendev-add-proposal|--all'
 
 run_install
 require $'vpx\tskills\tadd\tzrr1999/skills\t'
@@ -69,6 +70,16 @@ require 'animate-expo'
 require 'durable-objects'
 require 'ruler-progress-render'
 refuse "$removed"
+
+SKILLS_AGENT=zed run_install
+require $'--agent\tzed\t--skill\t*'
+for agent in '*' '--all' 'cline warp'; do
+  if SKILLS_AGENT="$agent" run_install; then
+    printf 'Unexpected agent selection: %s\n' "$agent" >&2
+    exit 1
+  fi
+  [[ ! -s "$INSTALL_TEST_LOG" ]]
+done
 
 run_install --help
 [[ ! -s "$INSTALL_TEST_LOG" ]]
