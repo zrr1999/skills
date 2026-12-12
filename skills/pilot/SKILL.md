@@ -7,4 +7,6 @@ description: 结合现有项目证据比较软件设计，决定下一步、跨�
 
 可逆细节自行判断。缺口会改变契约、结果或授权时，说明选项与影响，只暂停依赖它的动作。已有授权继续有效。只在允许委派时并行独立任务，共享写入或前置决策串行。交代目标、输入、排除项、写入范围、依赖、产物和验证。行动列表用 [small]、[medium]、[large] 标注工作量。
 
-项目结论和顺序由 pilot 负责。已有架构问题交 vet 取证，选型交 tech-preferences，第三方接口交 get-api-docs，Git 交付交 git-workstreams。EVOLUTION.md 只作为意图证据，创建和更新交 evolution，不把它改成任务清单。完成时报告验证和未决项。
+项目结论和顺序由 pilot 负责。已有架构问题交 vet 取证，选型交 tech-preferences，第三方接口交 get-api-docs。EVOLUTION.md 只作为意图证据，创建和更新交 evolution，不把它改成任务清单。
+
+涉及仓库写入时，改动前由 git-workstreams 确定工作区和交付终点。委派时为每项改动指定唯一交付人，说明谁只回传改动、谁负责提交和发布，不因委派扩大权限。交接时收齐改动路径、遗留差异、提交或 PR 及验证结果。汇总前按 git-workstreams 逐项核实交付，报告结果和未决项。

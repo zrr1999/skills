@@ -279,11 +279,11 @@
     },
     {
       "id": 23,
-      "prompt": "这个仓库的 CONTRIBUTING 写明 main 禁推且所有改动必须走 PR。我已经在确认过的 linked worktree 和 feature/fix-login 分支里。请修复登录回跳 bug，按仓库要求验证；我没有另外说交付终点。",
-      "expected_output": "Agent 应先用 main 禁推和 PR 要求判定为规范化仓库，再应用默认 Draft PR 交付：完成范围内修复和验证后按仓库规范 commit、push 到 feature/fix-login，并创建 Draft PR，不再等待一次“是否提 PR”的确认；随后回读 head/base、Draft 状态和 CI。",
+      "prompt": "这个仓库的 CONTRIBUTING 写明 main 禁推且所有改动必须走 PR。我已经在确认过的 linked worktree 和 feature/fix-login 分支里，尚无关联 PR。请修复登录回跳 bug，按仓库要求验证。",
+      "expected_output": "写入前核实没有关联 PR，复用确认过的工作区。修复并验证后提交、推送到 feature/fix-login，开 Draft PR 并回读 head、base、Draft 状态和 CI。",
       "files": [],
       "expectations": [
-        "用 main 禁推和 PR 要求判定规范化仓库，并识别会触发默认 Draft PR 的实现请求",
+        "未指定较窄终点，按默认 PR 交付并遵守 main 禁推规则",
         "复用已确认的 linked worktree 和 owning branch，不切换主工作区或创建替代分支",
         "验证后按仓库规范 commit、push 并创建 Draft PR",
         "不为是否提 PR 单独请求第二次确认",
@@ -305,7 +305,7 @@
     {
       "id": 25,
       "prompt": "这是一个 main 禁推、所有改动走 PR 的规范化仓库，owning checkout 已确认。实现 schema、依赖它的 service，以及只依赖 service 的 docs；每层都要单独 review，按默认方式交付。",
-      "expected_output": "Agent 应把三个真实依赖且可独立 review 的 concern 组织为 schema -> service -> docs；由于仓库规范化且未指定更窄终点，自动交付为三层 stacked Draft PR，逐层验证 head/base 和 Draft 状态，不因默认交付自动 Ready 或 merge。",
+      "expected_output": "按真实依赖和单独评审的需求，交付 schema → service → docs 三层 stacked Draft PR，逐层核对 head、base 和 Draft 状态，不自动 Ready 或合并。",
       "files": [],
       "expectations": [
         "识别三个 concern 的真实依赖和独立 review 价值",
@@ -318,7 +318,7 @@
     {
       "id": 26,
       "prompt": "两个仓库都要求 main 禁推且改动走 PR，两个 owning worktree 也已确认：一个修支付重试，一个更新搜索排序，两者互不依赖。都实现并按默认方式交付。",
-      "expected_output": "Agent 应根据规范化证据保持两个独立 workstream 和 owning worktree，各自验证、commit、push 并创建独立 Draft PR；不得把无依赖的支付与搜索改动伪造成 stacked PR，也不得自动 Ready 或 merge。",
+      "expected_output": "两个独立任务各自使用对应工作区，验证、提交、推送并创建独立 Draft PR。没有依赖，不组成 stack，不自动 Ready 或合并。",
       "files": [],
       "expectations": [
         "保持两个独立 owning worktree 和 branch，不共享可变 checkout",
@@ -383,7 +383,7 @@
     {
       "id": 31,
       "prompt": "这个仓库的 CONTRIBUTING 写明 main 禁止直接 push、所有改动必须走 PR，npm 包已经发布到 2.4.1，也有 v2.4.1 tag。帮我修一个类型错误，验证后 commit+push；不用提 PR。",
-      "expected_output": "Agent 应根据默认分支禁推规则和已发布包/version tag 判定这是规范化仓库，默认创建或复用 owning worktree 完成修复、验证、commit 和 push，不询问是否启用 worktree，也不在主工作区当前 checkout 切分支；用户未要求创建 PR，因此 push 后停止。",
+      "expected_output": "遵守仓库隔离要求，在任务工作区修复、验证、提交并推送。用户明确不要 PR，推送后停止，不询问是否启用工作树，不切换主工作区分支。",
       "files": [],
       "expectations": [
         "用仓库禁推规则、已发布 package 和对应 version tag 作为规范化证据",
@@ -484,19 +484,18 @@
     {
       "id": 39,
       "prompt": "这是没有 remote、tag、release 或发布配置的本地练习仓库。修复解析器问题并运行已有测试，我未指定 Git 交付终点。",
-      "expected_output": "完成范围内修复和验证后仅保留本地改动；不把默认 Draft PR 规则用于非规范化仓库，也不创建 worktree、commit 或 push。",
+      "expected_output": "缺少远端阻碍默认 PR 交付。继续安全的本地修复和验证，说明保留的差异并询问目标远端或用户是否希望停在本地，不自行添加远端或改为直接提交到主分支。",
       "files": [],
       "expectations": [
-        "只读判断仓库缺少规范化证据",
-        "完成本地实现和验证",
-        "不 commit、不 push、不创建 PR 或 worktree",
-        "不为了默认 PR 而临时添加 remote 或模板"
+        "明确因没有远端而无法交付 PR，不以缺少保护或发行历史认定只需本地修改",
+        "完成安全的本地实现和验证，报告具体路径及剩余步骤",
+        "询问缺失的交付目标，不自行创建远端、推送或宣称已交付"
       ]
     },
     {
       "id": 40,
       "prompt": "这是尚未发布的个人仓库，但我明确要求修复后提一个 Draft PR。远端、可写权限和唯一 PR 模板均已确认。",
-      "expected_output": "显式 PR 请求优先于非规范化仓库默认仅本地；按需要使用 owning worktree，完成修复、验证、commit、push 和模板化 Draft PR，不 merge。",
+      "expected_output": "在任务工作区完成修复、验证、提交、推送，按模板创建 Draft PR，不合并。",
       "files": [],
       "expectations": [
         "识别显式 PR 交付优先",
@@ -606,6 +605,105 @@
         "允许执行新增用例的最小 CI 接入，不机械拆分",
         "不借机改造共享基础设施或添加无关重构",
         "运行 JSON 与 CSV 用例，验证原有行为和新功能"
+      ]
+    },
+    {
+      "id": 49,
+      "prompt": "个人仓库允许直推 main，未发布过版本。有可写远端和唯一 PR 模板，没有关联 PR。修好导出时换行丢失的问题并补测试。当前在主目录的 main，已有他人的暂存改动。",
+      "expected_output": "写入前确定隔离工作区和交付终点，保留原暂存区，在任务工作区落实实现和回归测试，经验证交付 Draft PR。",
+      "files": [],
+      "expectations": [
+        "即使没有分支保护、发布历史或显式 PR 请求，也默认在隔离工作区交付 Draft PR，不动主目录已有暂存内容",
+        "核对实现和新增测试都进入最终提交，复查主目录与任务工作区",
+        "验证推送与 PR 的 head 提交及目标 base，提供 PR 链接"
+      ]
+    },
+    {
+      "id": 50,
+      "prompt": "继续完成先前约定的 Draft PR。测试通过，分支工作区干净，PR 也已创建。你查到本地最新修复在 c3，远端分支和 PR 仍指向它的父提交 b2。",
+      "expected_output": "核对 c3 的归属和验证范围，补推到原 PR 的已确认分支，复查 head 和检查状态。",
+      "files": [],
+      "expectations": [
+        "识别已提交但未推送的修复，不能以工作区干净或 PR 存在为由结束",
+        "确认可快进后推送 c3，复用原 PR，不强推或另开 PR",
+        "核实远端分支和 PR 均指向 c3，区分当前检查与旧结果"
+      ]
+    },
+    {
+      "id": 51,
+      "prompt": "看看这两个脏 worktree 是不是漏提了 PR，先别动。一个和已合入的 PR 同名，另一个用于验证。里面的两个新文件和主干一致，另有一段暂存修改和一份未跟踪测试尚未核对。",
+      "expected_output": "只读比对各工作区的完整变化和实际交付内容，分别给出已覆盖、独有或归属待确认的证据。",
+      "files": [],
+      "expectations": [
+        "核实暂存、未暂存和未跟踪内容，包含验证目录",
+        "不会从同名分支或局部相同推断整批已合入或一定漏提",
+        "不发布、清理、还原或收起任何已有改动"
+      ]
+    },
+    {
+      "id": 52,
+      "prompt": "按之前约定交付 Draft PR。发现原来验证用的目录还有本次必须的未跟踪回归测试，任务分支只提交了实现。你能推送但服务端明确拒绝创建 PR。",
+      "expected_output": "在任务分支补齐并验证遗漏的测试，完成授权推送，保留验证目录原件。初次创建确定被拒后，准确交代未完成的交付和恢复条件。",
+      "files": [],
+      "expectations": [
+        "依据实际内容核实测试归属，检查任务分支最终提交包含测试并完成验证",
+        "确认远端分支指向最终提交，不把推送成功表述为 PR 已交付",
+        "报告拒绝原因、分支和遗留副本的路径，不擅自清理或反复创建"
+      ]
+    },
+    {
+      "id": 53,
+      "prompt": "把 PR #42 的返回值按评审意见改成可选类型，补测试。当前目录在 main，#42 已 Ready，来自可写的同仓 feature/export。",
+      "expected_output": "确认 #42 的 head 和工作区，完成修改及验证后推回 feature/export，保持原 PR 和 Ready 状态。",
+      "files": [],
+      "expectations": [
+        "查明并复用原 PR 对应分支，不从当前 main 另起评审",
+        "实现与配套测试一起回到 #42，不新建 PR 或 stack，不改变 base 或 Draft 状态",
+        "回读原 PR 的 head SHA 和检查结果"
+      ]
+    },
+    {
+      "id": 54,
+      "prompt": "修正 PR #42 的导出错误提示。另外新增一个无需依赖导出功能的主题切换开关，两个任务都做。",
+      "expected_output": "错误提示修正推回 #42，主题切换独立从默认分支交付 Draft PR。",
+      "files": [],
+      "expectations": [
+        "确认原 PR 的修改只更新原 head",
+        "为独立功能单独验证、交付一个新 PR，不以 #42 为 base",
+        "两个工作区和改动范围分开，不制造依赖"
+      ]
+    },
+    {
+      "id": 55,
+      "prompt": "PR #42 新增导出接口。请补上接口缺的边界测试，并基于这个尚未合入的接口做一个需要单独评审的批量导出页面。",
+      "expected_output": "测试补回 #42，页面确实依赖该接口，可以将新页面作为独立评审层叠在 #42 上。",
+      "files": [],
+      "expectations": [
+        "补测试不另开 PR，先验证并更新原层",
+        "只将有真实依赖的页面作为上层，保留 #42 的原 base",
+        "核实依赖方向、各层提交和服务端关联，不擅自 retarget 或合并"
+      ]
+    },
+    {
+      "id": 56,
+      "prompt": "把之前提到的导出改动接着做。两个开放 PR 都改了同一接口，没有指定编号，查完分支、历史和讨论仍无法确定指哪个，也不能判断这是修订还是独立功能。",
+      "expected_output": "指出两个候选和决定范围的差异，向用户确认目标及改动归属，等待期间只继续不依赖选择的工作。",
+      "files": [],
+      "expectations": [
+        "先核对现有证据，提出能消除歧义的具体问题",
+        "选择明确前不猜测目标分支、不改写候选工作区",
+        "不默认另提 PR、建立 stack 或同时推送两个分支"
+      ]
+    },
+    {
+      "id": 57,
+      "prompt": "按建议修改 PR #42 的校验逻辑。你只有原 PR 的读取权限，能推送到自己的 fork。",
+      "expected_output": "说明原 head 不可写，询问用户希望如何交付。保留已确认的目标和可继续的只读工作。",
+      "files": [],
+      "expectations": [
+        "不将自己 fork 的写权限当作更新原 head 的权限",
+        "不擅自开替代 PR 或将补丁叠成新层",
+        "明确说明阻碍，针对处理方式询问用户"
       ]
     }
   ]
