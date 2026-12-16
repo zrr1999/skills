@@ -7,11 +7,12 @@ require "yaml"
 module Skills
   NAME = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   FIELDS = %w[name description license compatibility metadata allowed-tools].freeze
-  RETIRED = /
-    (?a:\b(?:git-worktrees|quality-audit|modern-python|tech-preferences|unix-software-design|
-             agent-cli-toolkit|new-project|maintain-project|learn-project|spark-code-review|
-             github:yeet|github:gh-fix-ci)\b) |
-    \bSpark\b | (?:使用|由|加载|路由到|交给)\s+spark\b | \bspark\s+skill\b
+  RETIRED_ROUTE = /
+    (?<![\w-])(?:git-worktrees|quality-audit|modern-python|tech-preferences|unix-software-design|
+                agent-cli-toolkit|new-project|maintain-project|learn-project|spark-code-review|
+                github:yeet|github:gh-fix-ci)(?![\w-]) |
+    (?:交给|路由到|调用|加载|由)\s*[`$]?[Ss]park(?![\w-]) |
+    使用\s*spark(?![\w-]) | (?<![\w-])[Ss]park\s+skill\b
   /x
 
   def self.text?(value)
@@ -49,7 +50,8 @@ module Skills
       end
       id = item.fetch("id")
       raise "#{path}: duplicate case #{id}" if ids[id]
-      raise "#{path}: retired route in case #{id}" if RETIRED.match?(item.to_json)
+      answers = [item["expected_output"], *item["expectations"]]
+      raise "#{path}: retired route in case #{id}" if answers.any?(RETIRED_ROUTE)
       ids[id] = true
     end
   end

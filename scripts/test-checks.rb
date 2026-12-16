@@ -51,13 +51,18 @@ Dir.mktmpdir do |root|
     write_cases.call(example, example)
     rejects("duplicate ID") { Skills.check }
     [{ prompt: "\n " }, { expected_output: "" }, { files: [nil] }, { expectations: [] },
-     { expectations: [" "] }, { id: 1.5 }, { prompt: "使用 spark" }, { prompt: "交给 Spark" },
+     { expectations: [" "] }, { id: 1.5 }, { expected_output: "使用 spark" },
+     { expectations: ["交给 `Spark` 处理"] }, { expected_output: "Use the Spark skill for planning." },
      { expected_output: "选型交给 tech-preferences" },
      { expected_output: "请用tech-preferences选型" }].each do |bad|
       write_cases.call(example.merge(bad))
       rejects(bad) { Skills.check }
     end
-    write_cases.call(example.merge(prompt: "请解释 Apache Spark的惰性求值"))
+    write_cases.call(
+      example.merge(prompt: "请解释 Apache Spark 的惰性求值", expected_output: "说明 Apache Spark 的执行时机"),
+      example.merge(id: 2, prompt: "tech-preferences 合并到了哪里？", expected_output: "改用 pilot"),
+      example.merge(id: 3, expected_output: "使用 Spark 进行批处理")
+    )
     Skills.check
   end
 end
