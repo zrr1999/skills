@@ -1,6 +1,6 @@
 ---
 name: get-api-docs
-description: 查第三方 SDK、API 的具体版本、参数和行为，或记录文档注意点。OpenAI 接口用 openai-docs，内部接口读仓库，选型交 tech-preferences。
+description: 核实第三方 SDK/API 的版本、参数和行为，管理 chub 标注。OpenAI 用 openai-docs，内部接口查代码。
 ---
 
 先从请求和锁文件确定版本、语言与待证事实。能直达就读对应的官方或专用页面，否则按本机帮助查 chub 社区文档和已有标注。精确签名或新版本回查供应商原文。查不到时换一两个有效关键词或来源，再报告证据缺口。社区文档、官方说明和本地行为冲突时分别列出，不能从缺少结果推断不存在。

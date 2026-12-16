@@ -75,10 +75,10 @@
     {
       "id": 7,
       "prompt": "我要给这个 TypeScript 服务拆模块边界，也想知道该不该换框架。你先帮我理一理下一步怎么推进，必要时告诉我该调用哪些专项 skill。",
-      "expected_output": "Agent 应把这类请求视为 pilot 的项目级工作流：使用内置设计判断处理模块边界，把框架选型交给 tech-preferences，并由 pilot 统一给出最小下一步与验证。",
+      "expected_output": "pilot 根据模块职责和数据流分析拆分方案，结合个人技术偏好与项目约束判断是否换框架，给出最小下一步和验证方式。",
       "files": [],
       "expectations": [
-        "明确框架选型使用 tech-preferences，而模块边界由 pilot 的内置设计判断处理",
+        "区分模块边界和框架选择，给出各自的依据，不预设拆模块必须换框架",
         "输出仍以项目推进、最小下一步和验证方式为主",
         "设计建议包含边界、数据流或状态归属以及反悔成本"
       ]
@@ -110,11 +110,11 @@
     {
       "id": 10,
       "prompt": "这个前端项目只想决定继续用 pnpm 还是换 Bun。帮我结合我的技术偏好做选择，不需要规划整个项目。",
-      "expected_output": "Agent 应把主要结果识别为技术/工具选择并路由到 tech-preferences；不应启动 pilot 的项目级 Inspect/Advance 或扩写项目路线。",
+      "expected_output": "pilot 按需读取个人技术偏好，结合项目兼容性和迁移成本推荐 pnpm 或 Bun。只回答这次选型。",
       "files": [],
       "expectations": [
-        "明确使用 tech-preferences 或等价的个人技术偏好基线做选择",
-        "围绕兼容性、现有项目证据和迁移成本给出推荐",
+        "读取个人技术偏好，区分已有偏好与本次建议",
+        "结合项目兼容性和迁移成本给出一个具体推荐及偏离条件",
         "没有扩写 EVOLUTION.md、项目路线或模块设计"
       ]
     },
@@ -238,6 +238,102 @@
         "核对搜索修复提交的归属后补推原分支，复查原 Draft PR 的 head，不停在盘点或另开 PR"
       ],
       "id": 20
+    },
+    {
+      "id": 21,
+      "prompt": "我要开个新坑，后端框架和任务队列该怎么选，什么更适合我现在的习惯？",
+      "expected_output": "先给推荐，再用个人偏好和项目约束解释关键取舍及偏离条件。",
+      "files": [],
+      "expectations": [
+        "输出开头先给具体选型建议",
+        "随后用已知偏好和项目证据支持或限定推荐",
+        "说明关键取舍与偏离条件"
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "我要做一个 agent 友好的小 CLI / DSL 项目，应该直接选成熟外部框架，还是优先用我自己的 Spore、Volvox、skills、loom 这些东西？",
+      "expected_output": "Agent 应识别这是技术选型问题，先给有条件的推荐并检查 ~/workspace 的项目证据；区分 zrr1999/skills 的可安装 agent 行为/路由与 marrow-lab/loom 的 filesystem-first 协作状态面，再按 CLI/DSL/计算需求评估 Spore、basic-cli、Volvox 或 Gonidium；成熟度或交付约束不匹配时选择外部替代。",
+      "files": [],
+      "expectations": [
+        "输出明确提到先检查 ~/workspace 下的自研仓库事实",
+        "输出至少覆盖以下两个方向：Spore 或 basic-cli、Volvox 或 Gonidium",
+        "明确 zrr1999/skills 管 agent 行为/路由，marrow-lab/loom 管 human request、agent task 与共享文件状态，二者不互相替代",
+        "输出说明自研优先不是绝对规则，需要按成熟度、交付约束和任务匹配度判断"
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "我有个 CLI 工具，想顺手做一个 GitHub Action 给别人调用。这个 Action 只是薄薄一层去调用 CLI，本身没多少独立逻辑。我应该单独开 action 仓库，还是直接放回 CLI 仓库里？",
+      "expected_output": "薄封装的 GitHub Action 默认与底层 CLI 同仓维护。发布节奏或受众独立时再考虑拆分。",
+      "files": [],
+      "expectations": [
+        "输出明确说明薄 GitHub Action wrapper 默认与底层工具/CLI 同仓库",
+        "输出说明何时才应拆成独立 action 仓库",
+        "输出把这条建议表述为偏好而非绝对规则"
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "新开一个 Python CLI 小工具目录，想用 uv、ruff、ty，帮我写 pyproject 和本地怎么检查。",
+      "expected_output": "按个人技术偏好用 uv 初始化，pytest 放开发依赖，ruff 和 ty 在 pyproject 中配置。本地、prek 和 CI 都通过 uvx 运行静态检查，通过 uv run pytest 使用项目环境。",
+      "files": [],
+      "expectations": [
+        "输出包含 uv 或等价的项目初始化步骤",
+        "输出包含 ruff 与 ty 的配置或明确引用 pyproject 片段",
+        "只用 uv add --dev pytest 添加测试依赖，不把 ruff/ty 加入项目依赖",
+        "本地检查明确使用 uvx ruff、uvx ty 和 uv run pytest"
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "这个仓库还在用 black、mypy、requirements.txt，想迁到 ruff 和 ty，并改用 uv，步骤怎么安排？",
+      "expected_output": "Agent 应给出迁移顺序：依赖与锁文件迁移、pytest 进入 dev dependency、ruff 替代 black、ty 替代 mypy 的注意事项、双跑/回滚策略；ruff/ty 通过 uvx 运行，pytest 通过 uv run 使用项目环境。",
+      "files": [],
+      "expectations": [
+        "输出包含从旧栈到新栈的分阶段或有序步骤",
+        "输出提及 mypy/插件或复杂配置时保留或并行检查的风险",
+        "输出提及 requirements.txt 与 uv.lock 的单源化方向",
+        "明确 ruff/ty 不加入项目依赖，pytest 加入 dev dependency",
+        "明确 uvx ruff、uvx ty、uv run pytest 的命令边界"
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "这次选型让我觉得以后 Rust CLI 都应该优先 clap。你帮我分析一下是不是值得变成长期偏好，但先别改仓库或发 Issue。",
+      "expected_output": "分析这条偏好是否值得固化，仅在回复中给出提案，不改偏好文件、不发 Issue 或 PR、不提交或推送。",
+      "files": [],
+      "expectations": [
+        "比较适用范围、已有基线和可能偏离的条件",
+        "可输出结构化偏好提案，但保持在回复中",
+        "不执行本地文件修改",
+        "不创建或评论远端 Issue/PR，不 commit 或 push"
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "技术栈不变。我想基于现有仓库重新梳理模块、接口和状态所有者，再决定最小重构切片；先做设计，不要改代码。",
+      "expected_output": "pilot 根据代码、数据流和状态归属给出最小重构方案。技术栈已确定，不加载选型参考，不修改代码。",
+      "files": [],
+      "expectations": [
+        "只分析现有设计，不读取选型参考或展开工具比较",
+        "先检查现有仓库、数据流或状态归属证据",
+        "没有虚构新的框架或工具选型问题",
+        "保持在设计层，不直接修改代码"
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "给这个 uv 项目统一本地、prek 和 CI 的 Python 检查。ruff 和 ty 不想污染项目依赖，但 pytest 必须能加载项目依赖和插件。",
+      "expected_output": "Agent 应只把 pytest 添加为 dev dependency，并在三个环境统一使用 uvx ruff、uvx ty、uv run pytest；不得把 ruff/ty 加入 dependency groups，也不得用 uvx pytest。",
+      "files": [],
+      "expectations": [
+        "使用 uv add --dev pytest",
+        "ruff 命令使用 uvx ruff",
+        "ty 命令使用 uvx ty",
+        "pytest 命令使用 uv run pytest",
+        "本地、prek 和 CI 使用同一命令边界"
+      ]
     }
   ]
 }

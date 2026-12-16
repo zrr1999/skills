@@ -51,7 +51,8 @@ Dir.mktmpdir do |root|
     write_cases.call(example, example)
     rejects("duplicate ID") { Skills.check }
     [{ prompt: "\n " }, { expected_output: "" }, { files: [nil] }, { expectations: [] },
-     { expectations: [" "] }, { id: 1.5 }, { prompt: "使用 spark" }].each do |bad|
+     { expectations: [" "] }, { id: 1.5 }, { prompt: "使用 spark" },
+     { expected_output: "选型交给 tech-preferences" }].each do |bad|
       write_cases.call(example.merge(bad))
       rejects(bad) { Skills.check }
     end

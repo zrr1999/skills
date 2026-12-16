@@ -6,6 +6,8 @@
 vpx skills add zrr1999/skills -g -y --agent cline --skill pilot
 ```
 
+原先单独安装 `tech-preferences` 的用户请改装 [pilot](skills/pilot/SKILL.md)。技术选型和 Python 工具链配置会按需读取[个人技术偏好](skills/pilot/references/preferences.md)。
+
 安装整套技能和外部工具前，先查看 [install.sh](install.sh) 和可选组。
 
 ```sh
