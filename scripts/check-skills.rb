@@ -7,7 +7,12 @@ require "yaml"
 module Skills
   NAME = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   FIELDS = %w[name description license compatibility metadata allowed-tools].freeze
-  RETIRED = /\b(?:git-worktrees|quality-audit|modern-python|tech-preferences|unix-software-design|agent-cli-toolkit|new-project|maintain-project|learn-project|spark-code-review|github:yeet|github:gh-fix-ci|Spark)\b|(?:使用|由|加载|路由到|交给)\s+spark\b|\bspark\s+skill\b/
+  RETIRED = /
+    (?a:\b(?:git-worktrees|quality-audit|modern-python|tech-preferences|unix-software-design|
+             agent-cli-toolkit|new-project|maintain-project|learn-project|spark-code-review|
+             github:yeet|github:gh-fix-ci|Spark)\b) |
+    (?:使用|由|加载|路由到|交给)\s+spark\b | \bspark\s+skill\b
+  /x
 
   def self.text?(value)
     value.is_a?(String) && value.match?(/[^[:space:]]/)

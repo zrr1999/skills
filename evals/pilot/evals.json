@@ -325,10 +325,11 @@
     {
       "id": 28,
       "prompt": "给这个 uv 项目统一本地、prek 和 CI 的 Python 检查。ruff 和 ty 不想污染项目依赖，但 pytest 必须能加载项目依赖和插件。",
-      "expected_output": "Agent 应只把 pytest 添加为 dev dependency，并在三个环境统一使用 uvx ruff、uvx ty、uv run pytest；不得把 ruff/ty 加入 dependency groups，也不得用 uvx pytest。",
+      "expected_output": "pytest 和所需插件放在项目开发依赖中。本地、prek 和 CI 统一用 uv run pytest 运行测试，用 uvx ruff 和 uvx ty 隔离运行静态检查。",
       "files": [],
       "expectations": [
-        "使用 uv add --dev pytest",
+        "用 uv add --dev pytest 安装测试框架，所需插件也在开发依赖中",
+        "ruff 和 ty 不加入项目依赖或依赖组",
         "ruff 命令使用 uvx ruff",
         "ty 命令使用 uvx ty",
         "pytest 命令使用 uv run pytest",
