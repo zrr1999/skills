@@ -1,6 +1,6 @@
 ---
 name: vet
-description: 审查或清理当前 diff，审计仓库技术债、架构现状或公开发布准备。未来设计取舍交 pilot。
+description: 审查或清理 diff，审计架构、技术债和公开发布准备。方案设计交 pilot。
 ---
 
 先定范围和基准。只读请求只交发现。合并同根因问题，每条给文件行号、证据、可观察后果、最小建议及 delete、consolidate、fix 或 consider 标记。工具分数和语言偏好本身不能证明缺陷。
