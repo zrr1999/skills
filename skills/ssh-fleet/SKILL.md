@@ -1,6 +1,6 @@
 ---
 name: ssh-fleet
-description: 维护私有 SSH 设备清单、host key 和 auto-config 生成配置。可离线审计，清单编辑、信任变更、连接和应用各自授权。
+description: 维护 SSH 设备清单、主机密钥和配置。编辑、信任、连接和应用分别授权。
 ---
 
 按用户路径、SSH_FLEET_ROOT、~/workspace/zrr1999/fleet-config 的顺序定位私有仓库，核对分支和已有改动。只认 devices.toml 和 trust/known_hosts。审计只读。Git 交付交 git-workstreams，不能推导领域权限，反之亦然。

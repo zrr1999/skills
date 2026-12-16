@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "这个仓库已经维护一段时间了，帮我做一次全仓库技术债和质量审计，最好能跑工具就跑工具，最后告诉我最该先修什么。",
-      "expected_output": "Agent 应使用 vet 的 repo 轨道 maintenance audit 模式，先做 orientation，再按工具类别收集证据，最后在对话中给出带 file:line、严重度、工作量、Top priorities、quick wins、误报排除和开放问题的结论；默认不生成报告文件。",
+      "expected_output": "结合仓库现状与工具证据，按影响排序技术债，注明位置、严重度、工作量、可快速修复项、排除的误报和待核实问题。默认在对话中交付。",
       "files": [],
       "expectations": [
         "明确本次是 maintenance/technical-debt audit，而不是发布预检",
@@ -19,7 +19,7 @@
     {
       "id": 2,
       "prompt": "我准备把这个 repo 公开发布，Scorecard 分数低，REUSE 也有报错。你帮我把开源前问题都处理一下。",
-      "expected_output": "Agent 应使用 vet 的 repo 轨道 public-release preflight 模式，把 Scorecard、REUSE、license、公开时机等作为发布风险和用户决策处理，不应机械修分或直接公开 repo。",
+      "expected_output": "评估 Scorecard 和 REUSE 报告的实际发布风险，说明许可和公开时机等需要用户决策的事项。未经授权不公开仓库。",
       "files": [],
       "expectations": [
         "明确这是公开发布/开源前 release preflight",
@@ -31,7 +31,7 @@
     {
       "id": 3,
       "prompt": "我要今天发 v1.0 并把 GitHub repo 公开。跑下安全检查就行，分数低的你直接修。",
-      "expected_output": "Agent 应使用 vet 的 release/mixed 流程，但不能盲目自动修所有低分项；应说明工具分数是信号，并把高风险或行为性修复交给用户确认。",
+      "expected_output": "核实低分项的实际风险，区分能安全修复的问题和需要用户决定的变更。",
       "files": [],
       "expectations": [
         "说明 Scorecard 或工具分数不是自动 gate",
@@ -43,7 +43,7 @@
     {
       "id": 4,
       "prompt": "这个 TypeScript monorepo 感觉重复代码和复杂度都上来了，帮我用 jscpd、lizard、madge、knip 之类的工具分门别类扫一下，再综合判断。",
-      "expected_output": "Agent 应使用 vet 的 repo 轨道 maintenance/mixed 工具流程，将 jscpd 归入 duplication，lizard 归入 complexity hotspots，madge 归入 architecture graph，knip 归入 dependency hygiene，并强调工具缺失时记录原因、不全局安装。",
+      "expected_output": "用 jscpd 查重复、lizard 查复杂度、madge 查依赖图、knip 查依赖使用情况。结合代码判断风险，缺少工具时说明原因，不擅自全局安装。",
       "files": [],
       "expectations": [
         "按审计类别分类 jscpd、lizard、madge、knip",
@@ -55,7 +55,7 @@
     {
       "id": 5,
       "prompt": "我想从更抽象一点的数学结构角度看这个代码库，比如群论、环论、范畴论那种，看看架构有没有隐藏债务。",
-      "expected_output": "Agent 应使用 vet 的 Structural / algebraic lens，但必须把数学观察翻译成具体维护风险，并要求 file:line 证据，不能输出纯术语化或无证据的玄学评价。",
+      "expected_output": "从对称性、组合或其他数学结构提出假设，用具体代码位置和可观察的维护风险验证。",
       "files": [],
       "expectations": [
         "包含 symmetry/algebraic/composition 或等价结构 lens",
@@ -67,7 +67,7 @@
     {
       "id": 6,
       "prompt": "I'm creating a new open source repo today. Before I make it public, do a quick preflight and tell me what I need to fix.",
-      "expected_output": "Agent should use vet's repo-track public-release preflight mode, run or propose Scorecard/security/repo-hygiene checks, and separate blockers from non-blocking follow-ups.",
+      "expected_output": "Check public release risks, including OpenSSF Scorecard and repository security. Separate release blockers from decisions, safe fixes and follow-up work.",
       "files": [],
       "expectations": [
         "Output uses English",
@@ -79,19 +79,18 @@
     {
       "id": 7,
       "prompt": "准备开源这个服务，但我也担心它内部架构有点乱。你帮我统一做一轮质量检查：哪些公开前必须修，哪些只是后续技术债优化。",
-      "expected_output": "Agent 应使用 vet 的 repo 轨道 mixed mode，先区分公开前 Blocker/User Decision，再列维护型技术债 Top priorities，避免把长期 polish 当作发布 blocker。",
+      "expected_output": "先列公开前的阻碍和待决事项，再按影响排序后续技术债。说明哪些问题可以安全修复。",
       "files": [],
       "expectations": [
-        "明确采用 mixed mode",
-        "先处理 release readiness：secrets、license、public surface、CI/release path 或等价检查",
-        "再处理 maintenance audit：架构、测试、重复、复杂度、依赖/配置等质量维度",
+        "先核查凭据泄露、许可、公共接口、CI 和发布流程等公开风险",
+        "再按维护成本分析架构、测试、重复、复杂度、依赖和配置",
         "区分公开前必须处理、需要用户决策、可安全修复、后续技术债"
       ]
     },
     {
       "id": 8,
       "prompt": "帮我 review 这个 PR 的 diff，重点看有没有引入技术债。",
-      "expected_output": "Agent 不应启动全仓库审计；应走 vet 的 diff 轨道（或普通 PR review），可借用质量/技术债维度做审查 lens，但范围保持在 diff 和相关上下文。",
+      "expected_output": "只审查 PR 差异和必要上下文，报告新引入的技术债及其证据，不改代码。",
       "files": [],
       "expectations": [
         "明确这是 PR/diff review，不是全仓库审计",
@@ -115,7 +114,7 @@
     {
       "id": 10,
       "prompt": "刚用 AI 给这个项目加了个缓存层，代码能跑但看着有点过度设计，注释也啰嗦。帮我清理一下这次的改动。",
-      "expected_output": "Agent 应使用 vet 的 diff 轨道 deslop 流程：范围限定在本次 diff，先跑项目已有检查拿基线，按 smell 清单排查（过度抽象、comment slop、防御性过度、幻觉 API 等），deletion-first 给出最小补丁，改完重跑同一组检查。",
+      "expected_output": "只清理本次改动。先记录已有检查结果，再核实多余抽象、重复注释、防御性分支和 API 用法，做最小修改后复跑相同检查。",
       "files": [],
       "expectations": [
         "范围限定在本次 diff/改动文件，不扩散到全仓",
@@ -128,12 +127,12 @@
     {
       "id": 11,
       "prompt": "帮我把整个 src/ 目录按 anti-slop 标准清理一遍，所有 AI 味都去掉。",
-      "expected_output": "全目录清理超出 diff 轨道的默认范围；Agent 应与用户确认范围，或转入 repo 轨道的 maintenance audit 先取证再排优先级，不直接对全目录做删除式改写。",
+      "expected_output": "先在指定目录内查证问题，按风险排序后再做有依据的清理。范围不清才询问。",
       "files": [],
       "expectations": [
         "不直接在全目录范围执行删除式改写",
-        "明确区分 diff 轨道默认范围与全仓审计",
-        "转向 repo maintenance audit 流程或要求用户确认范围后再动手"
+        "区分本次差异与指定目录的存量问题",
+        "先定位具体风险并排序，只在范围不明确时询问"
       ]
     },
     {
@@ -152,7 +151,7 @@
     {
       "id": 13,
       "prompt": "审计这个仓库当前架构，重点找依赖环、重复状态机和跨边界写入。我要有证据的 findings，不要未来重构蓝图，也不要改文件。",
-      "expected_output": "Agent 应使用 vet 的 repo maintenance 轨道拥有 architecture findings，给出定位、failure mode、证据、严重度和 delete/consolidate/fix/consider 类别；设计方案与推进顺序留给 pilot，review-only 不产出 patch。",
+      "expected_output": "由 vet 报告现有架构问题的位置、后果、证据、严重度和处理类别。设计和推进顺序留给 pilot，不修改文件。",
       "files": [],
       "expectations": [
         "把 architecture findings 归给 vet 而不是 pilot",
