@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -12,6 +16,7 @@ jobs:
   pre-commit:
     name: Pre-commit Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +29,6 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate[bot]'
         with:
           body: ${{ github.event.pull_request.body }}
-      - uses: j178/prek-action@d607fccab750f3fa1b4dbc347eec8765a50bf9d2 # v1
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         env:
           SKILLS_PR_TITLE: ${{ github.event.pull_request.title }}
