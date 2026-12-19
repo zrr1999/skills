@@ -21,6 +21,29 @@ CHECKS = "uvx ruff check .\nuvx ruff format --check .\nuvx ty check .\nuv run py
 
 
 class Probes(unittest.TestCase):
+    def test_ablation_compares_with_the_retained_group(self):
+        script = Path(__file__).parents[1] / "skills/context-ablation/scripts/decide.py"
+        rows = {
+            "C": {"scores": [8, 7, 3], "failures": 0},
+            "B": {"scores": [9, 8, 8], "failures": 0},
+            "A": {"scores": [9, 9, 10], "failures": 0},
+        }
+
+        def run(tasks):
+            return subprocess.run(
+                [sys.executable, str(script)],
+                input=json.dumps(tasks),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertEqual(json.loads(run({"parser": rows}).stdout)["keep"], "A")
+        other = {**rows, "A": {"scores": [10, 10, 10], "failures": 1}}
+        self.assertEqual(json.loads(run({"parser": rows, "cli": other}).stdout)["keep"], "C")
+        incomplete = {**rows, "C": {"scores": [8, 7], "failures": 0}}
+        self.assertNotEqual(run({"parser": incomplete}).returncode, 0)
+
     def test_cli_accepts_json_only_on_stdin(self):
         cmd = [sys.executable, str(Path(__file__).with_name("probe.py"))]
         answer = {"project": PROJECT, "checks": CHECKS, "article": "## 例子"}
