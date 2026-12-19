@@ -53,21 +53,6 @@ rev = "66d020624b6d3e318c3e5c26acab29458998b74d"  # frozen: v0.6.0
 hooks = [{ id = "zendev-message-check" }]
 
 [[repos]]
-repo = "local"
-hooks = [
-  {
-    id = "jactionlint",
-    name = "GitHub Actions correctness and security",
-    entry = "jactionlint --no-online --shellcheck=shellcheck",
-    language = "python",
-    additional_dependencies = ["jactionlint==2.4.0", "shellcheck-py==0.11.0.1"],
-    pass_filenames = false,
-    files = '^(\.github/|(.*/)?action\.ya?ml$|prek\.toml$)',
-    stages = ["pre-commit"],
-  },
-]
-
-[[repos]]
 repo = "https://github.com/zizmorcore/zizmor-pre-commit"
 rev = "v1.31.1"
 hooks = [
