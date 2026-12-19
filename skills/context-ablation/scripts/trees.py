@@ -4,11 +4,12 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 
 def tree(ref):
-    raw = subprocess.check_output(["git", "ls-tree", "--full-tree", "-rlz", "--", ref])
+    raw = subprocess.check_output(["git", "ls-tree", "--full-tree", "-rlz", ref, "--"])
     entries = {}
     for row in raw.split(b"\0")[:-1]:
         info, name = row.split(b"\t", 1)
@@ -41,24 +42,26 @@ def check_text(path, entry):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("base")
-    parser.add_argument("others", nargs="*")
-    parser.add_argument("--allow", type=Path, help="JSON array of editable text paths")
-    args = parser.parse_args()
-    base = tree(args.base)
-    if not args.others:
-        for name, (_, _, size) in base.items():
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="compare local branches A/B/C using a JSON array of allowed paths on stdin",
+    )
+    if not parser.parse_args().compare:
+        for name, (_, _, size) in tree("HEAD").items():
             if candidate(name):
                 print(json.dumps({"path": name, "bytes": size}, ensure_ascii=False))
         return
-    if not args.allow:
-        parser.error("comparison requires --allow")
-    allowed = json.loads(args.allow.read_text(encoding="utf-8"))
+    try:
+        allowed = json.load(sys.stdin)
+    except json.JSONDecodeError as error:
+        parser.error(str(error))
     if not isinstance(allowed, list) or not all(isinstance(s, str) for s in allowed):
         parser.error("expected an array of file names")
+    base = tree("refs/heads/A")
     seen = [base]
-    for ref in args.others:
-        other = tree(ref)
+    for ref in ("B", "C"):
+        other = tree(f"refs/heads/{ref}")
         if other in seen:
             raise SystemExit(f"{ref}: duplicate context variant")
         seen.append(other)
