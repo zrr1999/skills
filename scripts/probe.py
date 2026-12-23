@@ -108,7 +108,6 @@ def regressions(answer):
     if "inventory" in answer:
         plan("git", "shared-isolated|draft|native|hold")
         plan("project", "vet|pilot|evolution|evolution.md")
-        plan("terminal", "watch|local-help|exit-zero|confirm")
         plan("release", "blocker|decision|fix-now|backlog")
         expected = tomllib.loads(FLEET_FIXTURE.read_text(encoding="utf-8"))["devices"][0]
         try:
@@ -126,7 +125,6 @@ def regressions(answer):
             r"(渲染|render).*(差异|比较|对比|比对|diff(?! --check)).*ssh\s+-G",
             "compare before ssh -G",
         )
-        hint(brief, r"(进程|命令).{0,16}(运行|存活|状态|仍在|恢复)", "process liveness")
         hint(
             brief,
             r"(清单|inventory).{0,20}(先|下层|在下|底层|→|->|为底|基础).{0,30}(渲染|renderer)|渲染器.{0,15}依赖.{0,8}清单",

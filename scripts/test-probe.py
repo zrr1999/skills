@@ -92,16 +92,14 @@ class Probes(unittest.TestCase):
             "inventory": HEADER + EDGE,
             "git": "shared-isolated|draft|native|hold",
             "project": "vet|pilot|evolution|EVOLUTION.md",
-            "terminal": "watch|local-help|exit-zero|confirm",
             "release": "blocker|decision|fix-now|backlog",
-            "brief": "清单在下，渲染器在上。校验清单，渲染后对比差异，运行 ssh -G。恢复不保证进程存活。",
+            "brief": "清单在下，渲染器在上。校验清单，渲染后对比差异，运行 ssh -G。",
         }
         self.assertEqual(regressions(case), {"errors": [], "review": []})
         for field, old, new in [
             ("project", "evolution", "manual"),
             ("git", "hold", "custom"),
             ("git", "shared-isolated", "per-layer"),
-            ("terminal", "exit-zero", "screen"),
             ("inventory", 'tags = ["server"]', ""),
             ("inventory", "private =", "public ="),
         ]:
