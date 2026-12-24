@@ -362,10 +362,11 @@
     {
       "id": 31,
       "prompt": "把这个含耗时 macOS 测试和标签发版的存量仓库迁到我新的 CI 规范上：原先工作流顶层用 paths-ignore 跳过文档 PR，结果一加 Ruleset 就卡合并；而且有权限敏感的发布步骤。该怎么配工作流、缓存权限和 Ruleset 切换顺序？",
-      "expected_output": "移除 ci-tests.yml 顶层 paths-ignore，改为轻量 scope job 加作用域一致性守卫和动态 allowed-skips 配合 re-actors/alls-green；写权限/发版/tag 工作流对 setup-tools 显式设置 cache: \"false\" 满足 zizmor cache-poisoning；先在 PR 跑通全部新的 All Required Checks Passed (*) 门禁，再切换 Ruleset，确认可合并后再合入。",
+      "expected_output": "移除 ci-tests.yml 顶层 paths-ignore，改为轻量 scope job 加作用域一致性守卫和动态 allowed-skips 配合 re-actors/alls-green；多 job 的 policy-check.yml 顶层设 permissions: {} 并将读权限收窄至 pr-message job；写权限/发版/tag 工作流对 setup-tools 显式设置 cache: \"false\" 满足 zizmor cache-poisoning；先在 PR 跑通全部新的 All Required Checks Passed (*) 门禁，再切换 Ruleset，确认可合并后再合入。",
       "files": [],
       "expectations": [
         "移除工作流顶层 paths-ignore，改用 scope job 与一致性守卫配合 re-actors/alls-green 的条件 allowed-skips",
+        "多 job 的 policy-check.yml 顶层配置 permissions: {} 并将 contents: read / pull-requests: read 收窄到 pr-message job，使 required 继承空权限",
         "对写权限、发版或 tag 工作流为 setup-tools 设置 cache: \"false\"（并发组对非 pull_request 不取消正式发版）",
         "明确先在 PR 中让 All Required Checks Passed (Policy / Static Checks / Tests) 跑绿后再切换 Ruleset 的无中断迁移顺序"
       ]
