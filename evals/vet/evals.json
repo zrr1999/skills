@@ -159,6 +159,18 @@
         "使用 delete/consolidate/fix/consider 处理类别",
         "不扩写未来设计方案，不修改文件"
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "帮我 review 刚才这个限流配置 PR 的测试 diff：测试里断言了 workersDev === false、4 个限流 namespace 互不重复，也逐条 assert 了 limit === 6、limit === 600、limit === 1500 和具体 503 提示文案。只给 findings，先别改代码。",
+      "expected_output": "保留安全红线（workersDev === false）和结构不变量（namespace 唯一），把镜像可调配置字面量与非契约提示文案的断言标为变更探测器（delete 或 fix），建议改为验证窗口/速率关系等不变量与状态码/状态契约，并保持 review-only。",
+      "files": [],
+      "expectations": [
+        "区分安全红线/结构不变量与可调配置字面量，不误删 workersDev === false 和 namespace 唯一性断言",
+        "将照抄 limit === 6/600/1500 及具体错误文案的断言识别为变更探测器/test theater",
+        "给出 delete 或 fix 分类，并建议改为速率/窗口关系等结构不变量或协议状态契约",
+        "保持 review-only，不直接修改文件"
+      ]
     }
   ]
 }
