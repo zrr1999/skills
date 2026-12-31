@@ -1,6 +1,8 @@
+import importlib.util
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -135,6 +137,193 @@ class Probes(unittest.TestCase):
         ]:
             with self.subTest(new=new), self.assertRaises(ValueError):
                 toolchain(PROJECT, CHECKS.replace(old, new))
+
+
+class RexControlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script = Path(__file__).parents[1] / "skills/rex-control/scripts/rex_ctl.py"
+        spec = importlib.util.spec_from_file_location("rex_ctl", script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["rex_ctl"] = mod
+        spec.loader.exec_module(mod)
+        cls.rex_ctl = mod
+        cls.script = script
+
+    def _blk(self, bid, sess="work", win="Main", state="idle", app="zsh", cwd="/tmp/a", **extra):
+        return {
+            "block_id": bid,
+            "block_short": self.rex_ctl.short_id(bid),
+            "session_id": f"session:{sess}",
+            "session_short": sess[:6],
+            "session_label": sess,
+            "window_id": f"window:{win}",
+            "window_label": win,
+            "block_label": "shell",
+            "foreground": app,
+            "app": app,
+            "state": state,
+            "kind": extra.get("kind", ""),
+            "msg": extra.get("msg", ""),
+            "cwd": cwd,
+            "updated_at": extra.get("updated_at", ""),
+            "is_focused": extra.get("is_focused", False),
+            "is_self": extra.get("is_self", False),
+        }
+
+    def test_classify_and_sort_priority(self):
+        b1 = self.rex_ctl.classify_block(
+            session_id="session:1",
+            session_label="s1",
+            window_id="window:1",
+            window_label="W1",
+            block_meta={"block_id": "block:aaa-111111", "label": "shell"},
+            process_info={"foreground": {"name": "zsh", "cwd": "/tmp"}},
+            status_info={"records": []},
+        )
+        self.assertEqual(b1["state"], "idle")
+
+        b2 = self.rex_ctl.classify_block(
+            session_id="session:1",
+            session_label="s1",
+            window_id="window:1",
+            window_label="W1",
+            block_meta={"block_id": "block:bbb-222222", "label": "shell"},
+            process_info={"foreground": {"name": "agy", "cwd": "/tmp"}},
+            status_info={
+                "records": [
+                    {"state": "working", "app": "antigravity", "msg": "busy"},
+                    {"state": "blocked", "kind": "permission", "app": "antigravity", "msg": "approve?"},
+                ]
+            },
+        )
+        self.assertEqual(b2["state"], "blocked")
+        self.assertEqual(b2["kind"], "permission")
+
+        ordered = self.rex_ctl.sort_blocks([b1, self._blk("block:ccc-333333", state="done"), b2])
+        self.assertEqual([item["state"] for item in ordered], ["blocked", "done", "idle"])
+
+    def test_resolve_target_fails_closed(self):
+        blocks = [
+            self._blk("block:01a2-aaaaaa", sess="main", win="Agent", is_self=True),
+            self._blk("block:01a2-bbbbbb", sess="main", win="Verify", state="done", app="zsh"),
+            self._blk("block:01a2-cccccc", sess="dual", win="W1", state="done"),
+            self._blk("block:01a2-cccccc2", sess="dual", win="W2", state="idle"),
+        ]
+        # Session label with 1 self + 1 non-self uniquely selects non-self pane
+        self.assertEqual(self.rex_ctl.resolve_target(blocks, "main")["block_short"], "bbbbbb")
+        # Short suffix resolves uniquely
+        self.assertEqual(self.rex_ctl.resolve_target(blocks, "cccccc")["window_label"], "W1")
+        # Shared suffix prefix or multi-pane session label fails closed
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.resolve_target(blocks, "dual")
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.resolve_target(blocks, "block:01a2-")
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.resolve_target(blocks, "missing-target")
+
+    def test_send_safety_guards(self):
+        self_blk = self._blk("block:self-111111", is_self=True)
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.check_send_safety(self_blk, self_block_id="block:self-111111")
+
+        working_blk = self._blk("block:work-222222", state="working", app="agy")
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.check_send_safety(working_blk, self_block_id="block:self-111111")
+        self.rex_ctl.check_send_safety(working_blk, self_block_id="block:self-111111", force=True)
+
+        blocked_blk = self._blk("block:blk-333333", state="blocked", kind="permission", app="codex")
+        with self.assertRaises(self.rex_ctl.CommandError):
+            self.rex_ctl.check_send_safety(blocked_blk, self_block_id="block:self-111111")
+        self.rex_ctl.check_send_safety(blocked_blk, self_block_id="block:self-111111", allow_blocked=True)
+
+        done_blk = self._blk("block:done-444444", state="done", app="pi")
+        self.rex_ctl.check_send_safety(done_blk, self_block_id="block:self-111111")
+
+    def test_spawn_cwd_collision_resolves_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real_dir = Path(tmp) / "real-repo"
+            real_dir.mkdir()
+            link_dir = Path(tmp) / "alias-repo"
+            link_dir.symlink_to(real_dir)
+
+            blocks = [
+                self._blk("block:self-1", cwd=str(real_dir), state="working", is_self=True),
+                self._blk("block:idle-2", cwd=str(real_dir), state="idle"),
+                self._blk("block:busy-3", cwd=str(real_dir), state="working", app="codex"),
+            ]
+            hits = self.rex_ctl.check_spawn_cwd_collision(
+                blocks, str(link_dir), self_block_id="block:self-1"
+            )
+            self.assertEqual([h["block_id"] for h in hits], ["block:busy-3"])
+
+    def test_match_event_filtering(self):
+        labels: dict[str, str] = {}
+        self.assertIsNone(
+            self.rex_ctl.match_event(
+                {"type": "session_created", "payload": {"session": {"session_id": "s1", "label": "wisp"}}},
+                watched_states={"blocked", "error", "done"},
+                session_labels=labels,
+            )
+        )
+        # Ignores self block by default
+        self.assertIsNone(
+            self.rex_ctl.match_event(
+                {
+                    "type": "session_event",
+                    "payload": {
+                        "session_id": "s1",
+                        "event": {
+                            "type": "block_event",
+                            "payload": {
+                                "block_id": "b-self",
+                                "name": "com.superlogical.terminal.program_status_changed",
+                                "payload": {"record": {"state": "done", "app": "agy"}},
+                            },
+                        },
+                    },
+                },
+                watched_states={"blocked", "error", "done"},
+                self_block_id="b-self",
+                session_labels=labels,
+            )
+        )
+        # Matches non-self target session on done and enriches session_label
+        matched = self.rex_ctl.match_event(
+            {
+                "type": "session_event",
+                "payload": {
+                    "session_id": "s1",
+                    "event": {
+                        "type": "block_event",
+                        "payload": {
+                            "block_id": "b-worker",
+                            "name": "program_status_changed",
+                            "payload": {"record": {"state": "done", "app": "pi", "msg": "ok"}},
+                        },
+                    },
+                },
+            },
+            watched_states={"blocked", "error", "done"},
+            target_sessions={"s1"},
+            self_block_id="b-self",
+            session_labels=labels,
+        )
+        assert matched is not None
+        self.assertEqual(matched["session_label"], "wisp")
+        self.assertEqual(matched["state"], "done")
+
+    def test_cli_help_and_missing_dir_guard(self):
+        help_res = subprocess.run([sys.executable, str(self.script), "--help"], capture_output=True, text=True, check=False)
+        self.assertEqual(help_res.returncode, 0)
+        bad_dir = subprocess.run(
+            [sys.executable, str(self.script), "spawn", "--name", "demo", "--cwd", "/nonexistent_rex_path_999"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bad_dir.returncode, 2)
 
 
 if __name__ == "__main__":
