@@ -339,13 +339,13 @@
     {
       "id": 29,
       "prompt": "新开一个跨平台 CLI 仓库，帮我把默认的开发工具链、GitHub Actions 流水线和分支保护门禁一次性定好。除了常规静态检查和测试，这个项目后面还需要发带签名的 Release 二进制和定期外链审计。",
-      "expected_output": "pilot 按仓库基建参考用 mise.toml/mise.lock 与共享 setup-tools Action 锁定工具，配置 Policy - Check/Policy - Fix、CI - Static Checks（prek/zizmor/arbitre）和 CI - Tests 三条门禁工作流，用 re-actors/alls-green 汇总为 All Required Checks Passed (Policy / Static Checks / Tests) 对接 Ruleset，并在不挂 Required 门禁的前提下按需扩充 cd-* 发布工作流和 ce-* 定期质量工作流。",
+      "expected_output": "pilot 按仓库基建参考用 mise.toml/mise.lock 与共享 setup-tools Action 锁定工具，配置 Policy - Check/Policy - Fix、CI - Static Checks（prek/zizmor/arbitre）和 CI - Tests 三条门禁工作流，用 re-actors/alls-green 汇总为 All Required Checks Passed (Policy / Static Checks / Tests) 对接 Ruleset，并在不挂 Required 门禁的前提下按需扩充默认命名为 cd-release.yml（CD - Release，标准触发为 pull_request + schedule + push: tags + workflow_dispatch，PR 跑只读基础构建）的发布工作流和 ce-* 定期质量工作流。",
       "files": [],
       "expectations": [
         "使用 mise.toml 与多平台 mise.lock 集中锁定工具并由 setup-tools Action 在 CI 中复用，第三方 Action 固定 commit SHA 并交由 Renovate 跟踪",
         "必需门禁统一为 All Required Checks Passed (Policy)、All Required Checks Passed (Static Checks) 和 All Required Checks Passed (Tests)，底层使用 re-actors/alls-green 默认拒绝 failure、cancelled 和未授权 skipped",
         "包含 Policy - Check 与 Policy - Fix（zendev）、CI - Static Checks（prek + zizmor + jdx/arbitre）和 CI - Tests",
-        "按项目需要扩充 cd-* 构建/签名发布流水线与 ce-* 定期质量/在线审计流水线，且不为 CD/CE 挂 All Required Checks Passed (*)"
+        "按项目需要扩充默认命名为 cd-release.yml（CD - Release，含 pull_request 基础构建 + tags/schedule/workflow_dispatch）的发布流水线与 ce-* 定期质量/在线审计流水线，且不为 CD/CE 挂 All Required Checks Passed (*)"
       ]
     },
     {
@@ -409,13 +409,13 @@
     },
     {
       "id": 35,
-      "prompt": "为了省 CI 时间，我想把仓库的 cd-release.yml 改成只在推 v* tag 或每日定时触发，PR 阶段就不跑 CD 了；等正式发版的时候再编发布二进制和打包。这样行吗？",
-      "expected_output": "不赞成。按基线硬规范，所有 cd-*.yml 必须监听 pull_request，在每一个 PR 上执行与正式发布同源的只读基础构建、打包与产物校验，仅跳过需要公开副作用或正式发版凭据的 publish/签名公证/更新源写入步骤；目标是保证 PR 合并时 CD 执行的基本正确性已验证，只差最后的公开 Publish。PR 构建应保持只读、无 release 凭据、使用隔离构建池，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}。",
+      "prompt": "为了省 CI 时间，我想把新仓库的发布工作流叫 cd-publish.yml，而且改成只在推 v* tag 或每日定时触发，PR 阶段就不跑 CD 了；等正式发版的时候再编发布二进制和打包。这样行吗？",
+      "expected_output": "不赞成。新建通用发布工作流默认命名为 cd-release.yml（CD - Release，优先于 cd-publish.yml），标准触发组合为 pull_request + schedule（按需 Nightly）+ push: tags: [\"v*\"] + workflow_dispatch。按基线硬规范，所有 cd-*.yml 必须在每一个 PR 上执行与正式发布同源的只读基础构建、打包与产物校验，仅跳过需要公开副作用或正式发版凭据的 publish/签名公证/更新源写入步骤；目标是保证 PR 合并时 CD 执行的基本正确性已验证，只差最后的公开 Publish。PR 构建保持只读、无 release 凭据、使用隔离构建池，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}。",
       "files": [],
       "expectations": [
-        "明确拒绝把 cd-*.yml 改成仅 tag/定时触发而在 PR 阶段跳过 CD 构建",
-        "明确要求每个 PR 在 cd-*.yml 中跑通基础构建、打包与产物/干跑校验，只跳过 publish/公开释放/正式私钥签名公证等步骤",
-        "解释核心目的：确保 PR 合入时 CD 基本执行正确性已验证，仅余最终 Publish",
+        "建议新建发布工作流默认命名为 cd-release.yml（CD - Release），优先于 cd-publish.yml",
+        "明确标准触发组合为 pull_request + schedule（按需）+ push: tags + workflow_dispatch，拒绝在 PR 阶段跳过 CD 构建",
+        "明确要求每个 PR 在 cd-*.yml 中跑通基础构建、打包与产物/干跑校验，只跳过 publish/公开发布/正式私钥签名公证等步骤，保证合并时 CD 基本正确只差最终 Publish",
         "明确 PR 基础构建须无发布凭据、无写权限、不绑定 release environment，并设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
       ]
     }
