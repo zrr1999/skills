@@ -10,7 +10,7 @@
   - `policy-*.yml`（`Policy - ...`）：PR 标题正文校验与自动修复、Issue 标签、过期讨论清理；
   - `ci-*.yml`（`CI - ...`）：PR / 合并队列门禁检查与测试；
   - `ce-*.yml`（`CE - ...`）：定时或手动长周期质量审计、在线工作流审计、回归/模糊/变异/性能基准；
-  - `cd-*.yml`（`CD - ...`）：每个 PR 必跑只读基础构建与打包验证，以及正式发布（签名公证与公开 publish）。
+  - `cd-*.yml`（`CD - ...`）：发布流水线默认命名为 `cd-release.yml`（`CD - Release`，优先于 `cd-publish.yml`；专项部署按域命名如 `cd-docs.yml`）。每个 PR 必跑只读基础构建与打包验证，正式触发执行签名公证与公开 publish。
 - **供应链与脚本安全**：
   - 全部第三方 Action 固定完整 40 位 commit SHA 与 `# vX.Y.Z` 版本注释，配套 `.github/renovate.json` 继承 `github>zrr1999/renovate-config`，不在未受 lockfile 或 Renovate 跟踪的脚本中硬编码工具版本；
   - 所有 `actions/checkout` 显式设 `persist-credentials: false`（需要比对差异或校验证据链时再加 `fetch-depth: 0`）；
@@ -19,7 +19,7 @@
   - `run:` 脚本中禁止直接插值不可信 `${{ github.event.* }}` / `${{ inputs.* }}`，统一先绑定到 `env:` 再用引号包裹 `"$VAR"` 引用；
   - 写权限、发版或 `push: tags` 工作流显式禁用工具缓存（`cache: "false"`），满足 `zizmor` `cache-poisoning` 规则。
 - **静态审计兜底**：仓库配置 `.github/arbitre.yaml`（`profile: default`），本地与 `ci-static-checks.yml` 运行 `mise run check`（含 `prek` 与 `zizmor`）及离线 `jdx/arbitre`（`online: "false"`）。
-- **CD 的 PR 基础构建硬要求**：所有 `cd-*.yml` **必须**监听 `pull_request`（可按需附加 `merge_group`），在**每一个 PR** 上跑通与正式发布同源的基础构建、打包与本地产物/干跑验证，**仅跳过**公开 `publish`、创建/公开 Release、推送包源/站点/更新源分支及依赖正式私钥/公证凭据的步骤。目标是保证每个 PR 在合并时，CD 执行的基本正确性已验证到位，只差最后的公开 Publish。PR 构建路径必须无发布凭据、无写权限、不绑定 `environment: release`，并发组设 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`（PR 推送新提交自动取消旧预检，绝不取消正式发版）。
+- **CD 标准命名、触发与 PR 基础构建硬要求**：通用发布工作流默认命名为 `cd-release.yml`（`CD - Release`，优先于 `cd-publish.yml`；存量已工作的 `cd-publish.yml` 不强制更名）。标准触发组合为 `pull_request` + `schedule`（按需开启 Nightly）+ `push: tags: ["v*"]` + `workflow_dispatch`（可按需加 `merge_group`；不依赖 `push: branches: ["main"]` 每次合入重复跑发布）。所有 `cd-*.yml` **必须**在**每一个 PR** 上跑通与正式发布同源的基础构建、打包与本地产物/干跑验证，**仅跳过**公开 `publish`、创建/公开 Release、推送包源/站点/更新源分支及依赖正式私钥/公证凭据的步骤——保证每个 PR 合并时，CD 执行的基本正确性已验证到位，只差最后的公开 Publish。PR 构建路径必须无发布凭据、无写权限、不绑定 `environment: release`，并发组设 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`（PR 推送新提交自动取消旧预检，绝不取消正式发版）。
 - **必需门禁**：进入 Ruleset 的工作流禁止在顶层使用 `paths-ignore`，末尾提供 `required` 汇总 job 与固定展示名 `All Required Checks Passed (<Domain>)`（见下表）。
 
 ### 按仓惯例（存量已工作时不强行改写）
@@ -27,7 +27,7 @@
 - `ci-*` 是否附加 `push: [main]`、多分支过滤写法，按仓库是否已接入 merge queue 或主干发布需求决定。
 - `concurrency.group` 前缀命名风格（如 `${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}` 或 `ci-static-...`）保持同仓一致即可。
 - 本地复合 Action 调用路径（`$/...` 与 `./.github/actions/...`）：默认优先 `$/...` 以满足严格 `zizmor`，存量已过检查的 `./.github/actions/...` 不必无故批量改写。
-- 既有的工作流职责归属与校验契约（如工作流文件与 `name:` 一致性测试、内部构件标识或安全审计 Ruleset 项）不无故搬迁或重构。
+- 既有的工作流职责归属、命名与校验契约（如存量已正常工作的 `cd-publish.yml`、工作流文件与 `name:` 一致性测试、内部构件标识或安全审计 Ruleset 项）不无故搬迁或重构。
 
 ## 工具链锁定与任务入口
 
@@ -58,7 +58,7 @@
 
 ### 受保护分支 CD 发布模板（带签名 / `release` 环境凭据）
 
-1. **触发与并发**：必须监听 `pull_request`（保证每个 PR 跑基础构建），以及 `push: tags: ["v*"]`、可选 `schedule`（Nightly）和 `workflow_dispatch`（含 `version`/`tag` 与可选 `tag_sha` 输入）；并发组按事件与 PR/标签/引用隔离，并设 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`，PR 新提交取消旧预检，绝不取消正在进行的正式发布或公证等待。
+1. **标准触发与并发**：默认命名为 `cd-release.yml`（`CD - Release`），标准触发组合为 `pull_request`（每个 PR 跑只读基础构建）+ `schedule`（定时 Nightly，按需）+ `push: tags: ["v*"]`（正式标签发布）+ `workflow_dispatch`（手动发版或演练，含 `version`/`tag` 与可选 `tag_sha` 输入），不在 `push: branches: ["main"]` 上每次合入重复跑发布；并发组按事件与 PR/标签/引用隔离，并设 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`，PR 新提交取消旧预检，绝不取消正在进行的正式发布或公证等待。
 2. **Tag 转发锁主干**：`push: tags` 触发轻量 `dispatch` job（`if: github.event_name == 'push' && github.event.created && !github.event.deleted`，权限仅 `actions: write`），通过 `gh workflow run <workflow>.yml --ref main` 转发标签名与 `tag_sha`（`github.event.after`），确保只有受保护 `main` 分支能访问 `release` environment 凭据。
 3. **来源校验与演练模式**：`main` 侧的 `source` / `plan` job 核对目标提交在 `main` 祖先链上，并确认 `tag_sha` 指向不可变标签对象；`workflow_dispatch` 留空 `tag_sha` 时进入“只构建、不发布、不改更新源”的演练模式（rehearsal）。
 4. **PR 基础构建与正式发布隔离**：优先将无需私钥的编译、打包与产物校验独立于 `environment: release`，使 `pull_request` 与正式发布共用同一构建路径，PR 跑完到最终产物自检即止，**仅**将需要 `release` 环境凭据的签名/公证与 `publish`（`permissions: contents: write`）限制在 `main` 正式发布或演练事件中。若目标平台必须在正式 `build` job 绑定 `environment: release`（如 macOS 证书签名与公证）或仅限 `main` 的独占发版 Runner，则同文件必须提供只读无凭据的 PR 基础构建路径（复用同一编译打包命令，跳过签名/公证、独占发版池与 `publish`），不得省略 PR 阶段的 CD 基础构建。正式 `publish` job 须显式关闭缓存、再次校验摘要、`ls-remote` 标签未漂移与测试报告完整，先建 Draft Release 并逐项核对远端 SHA-256 摘要，确认无误后再 `--draft=false --verify-tag` 公开（支持重试幂等，拒绝覆盖已公开资产）并快进更新 feed 分支。
@@ -74,10 +74,10 @@
 
 ## 按项目形态删减与扩充流水线
 
-- **按需删减**：纯文档、配置或规则集仓库省略 `ci-tests.yml`（Ruleset 仅要求 `Policy` 与 `Static Checks` 两项）；轻量快速测试仓省略 `scope` job 直接全量执行；普通开源包（PyPI/crates/npm 等无受保护桌面签名环境）可省略 `dispatch --ref main` 直接由 tag 触发发布，但 `cd-*.yml` **仍须**监听 `pull_request` 在每个 PR 上跑通基础构建打包并跳过 `publish` / `github-release`；不支持 Ruleset 的私有 Free 仓保持相同工作流与 `required` 门禁，方便后续公开接入。
+- **按需删减**：纯文档、配置或规则集仓库省略 `ci-tests.yml`（Ruleset 仅要求 `Policy` 与 `Static Checks` 两项）；轻量快速测试仓省略 `scope` job 直接全量执行；普通开源包（PyPI/crates/npm 等无受保护桌面签名环境）可省略 `dispatch --ref main` 直接由 tag 触发发布，但新建发布工作流仍默认命名为 `cd-release.yml`（`CD - Release`）并保持标准触发组合（`pull_request` + `push: tags: ["v*"]` + `workflow_dispatch`，按需 `schedule`），在每个 PR 上跑通基础构建打包并跳过 `publish` / `github-release`；不支持 Ruleset 的私有 Free 仓保持相同工作流与 `required` 门禁，方便后续公开接入。
 - **按需扩充（不挂 `All Required Checks Passed (*)`，由工作流原生状态或 `needs` 依赖链表达结果）**：
   - `ce-*.yml`（`CE - ...`，定时或手动）：严格在线工作流审计（`jdx/arbitre` `online: "strict"`，限 `refs/heads/main`）、全量 Git 历史密钥扫描、外部链接检查，以及高耗时模糊、变异、回归或性能基准评测；
-  - `cd-*.yml`（`CD - ...`）：每个 PR 必跑只读基础构建与打包验证，正式触发执行多平台构建打包、签名与公证、OIDC 来源证明（如 `packslip`）、安装验收与 Release 发布；
+  - `cd-*.yml`（`CD - ...`，发布流默认 `cd-release.yml` / `CD - Release`）：标准触发为 `pull_request` + `schedule`（按需）+ `push: tags: ["v*"]` + `workflow_dispatch`，每个 PR 必跑只读基础构建与打包验证，正式触发执行多平台构建打包、签名与公证、OIDC 来源证明（如 `packslip`）、安装验收与 Release 发布；
   - 其他 `policy-*.yml`：如 issue 标签同步、讨论区定期清理，坚持最小权限。
 
 ## Ruleset 与存量迁移顺序
