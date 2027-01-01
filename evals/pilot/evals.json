@@ -370,6 +370,41 @@
         "对写权限、发版或 tag 工作流为 setup-tools 设置 cache: \"false\"（并发组对非 pull_request 不取消正式发版）",
         "明确先在 PR 中让 All Required Checks Passed (Policy / Static Checks / Tests) 跑绿后再切换 Ruleset 的无中断迁移顺序"
       ]
+    },
+    {
+      "id": 32,
+      "prompt": "一个桌面应用仓库的 cd-release.yml 已经在跑 PR 只读构建预检了，现在 Nightly 定时发布卡在两张过期快照测试上。顺便问下，要不要趁机把 PR 构建从 cd-release.yml 挪进 ci-tests.yml，并把 Nightly 的测试门禁全去掉只留打包？",
+      "expected_output": "不赞成无故搬迁或削弱门禁。PR 构建预检按仓形态继续留在 cd-release.yml（保持只读与不取消正式发版）；Nightly 应与 Stable 保持一致的签名与发布前验证链，本次只需定位并修复那两张过期快照，不删减 Nightly 验证，也不强行改动其他可工作的流水线惯例。",
+      "files": [],
+      "expectations": [
+        "保留既有的 cd-release.yml PR 只读构建预检位置，不强行迁入 ci-tests.yml",
+        "明确 Nightly 与 Stable 保持一致的签名与验证链，不以跳过发布前验证来绕过失败",
+        "主张直接修复导致失败的快照基线，不顺带改写同仓已正常工作的按仓惯例"
+      ]
+    },
+    {
+      "id": 33,
+      "prompt": "我要给一个 macOS 原生应用配一套新的 cd-release.yml，签名证书和公证 API Key 都在 GitHub 的 release environment 里（只允许 main 分支访问），希望推 v* 标签发版、支持演练，并且完全符合我的工作流安全规范。",
+      "expected_output": "按受保护分支 CD 模板编写：push tags 触发仅有 actions: write 的 dispatch job 通过 gh workflow run --ref main 转发标签与 tag_sha；main 侧校验提交祖先和不可变 tag_sha（workflow_dispatch 留空 tag_sha 为只构建不发布的演练）；release environment 与签名公证留在 build job，写权限隔离到 publish job 且显式设 cache: \"false\" 与 cancel-in-progress: false；所有第三方 Action 固定 40 位 SHA、checkout 设 persist-credentials: false、每个 job 设 timeout-minutes、不可信变量经 env 传递。",
+      "files": [],
+      "expectations": [
+        "使用 push tags -> dispatch (actions: write) -> workflow_dispatch --ref main 将 release environment 凭据锁在 main",
+        "校验 tag 属于 main 祖先与不可变 tag_sha，并支持 tag_sha 留空作为只构建不发布的演练模式",
+        "正式发布设 cancel-in-progress: false、关闭缓存（cache: \"false\"）、隔离写权限到 publish job 并核对摘要后发布",
+        "遵守硬性安全与写法要求：固定 40 位 SHA、persist-credentials: false、timeout-minutes、不可信变量通过 env 传入"
+      ]
+    },
+    {
+      "id": 34,
+      "prompt": "仓库新增了很重的本地原生编译（PR 和 main 都要编）以及一个独占整台 macOS 机器的基准评测，准备放到 Manifold 自托管 runner 上，但常规静态检查和轻单测还想留在 GitHub-hosted runner。工作流和 arbitre 怎么配？",
+      "expected_output": "常规检查与轻单测保留在 ubuntu-latest / xcode-27；重编译使用固定双标签 [pool, \"manifold-run-${{ github.run_id }}-${{ github.run_attempt }}\"]（不用仓库变量传标签），PR 调度隔离的 *-pr 池并与可信 main 池分开；独占基准放在 ce-*.yml 并使用 *-full 标签与 concurrency queue: max 排队；把全部自托管标签登记到 .github/arbitre.yaml 的 self-hosted-runner.labels。",
+      "files": [],
+      "expectations": [
+        "轻量工作流继续默认使用 GitHub-hosted runner（如 ubuntu-latest、xcode-27）",
+        "Manifold 任务使用固定双标签 [<pool>, \"manifold-run-${{ github.run_id }}-${{ github.run_attempt }}\"]，不经仓库变量传递标签",
+        "严格隔离 PR 使用的 *-pr 池与可信 main 构建发布池，且 *-full 独占基准设置 concurrency queue: max",
+        "在 .github/arbitre.yaml 的 self-hosted-runner.labels 中登记全部自托管标签使离线 arbitre 通过"
+      ]
     }
   ]
 }
