@@ -1,12 +1,38 @@
 # 仓库基建与 CI 基线
 
-新建项目初始化或统一存量仓库工具链、GitHub Actions 流水线与分支保护门禁的默认基线。按项目语言、运行平台、耗时和交付形态删减或扩充流水线，偏离时说明原因。
+新建项目初始化，或编写、统一仓库工具链、`.github/workflows` 流水线与分支保护门禁时的默认基线。按项目语言、运行平台、耗时和交付形态删减或扩充流水线，偏离时说明原因。
+
+## `.github/workflows` 硬规范与按仓惯例
+
+### 必须统一项
+
+- **命名与分类**：工作流文件放 `.github/workflows/`，按四类前缀组织，且文件名（小写连字符）与顶层 `name:` 一致：
+  - `policy-*.yml`（`Policy - ...`）：PR 标题正文校验与自动修复、Issue 标签、过期讨论清理；
+  - `ci-*.yml`（`CI - ...`）：PR / 合并队列门禁检查与测试；
+  - `ce-*.yml`（`CE - ...`）：定时或手动长周期质量审计、在线工作流审计、回归/模糊/变异/性能基准；
+  - `cd-*.yml`（`CD - ...`）：构建打包、签名公证、PR 只读预检与正式发布。
+- **供应链与脚本安全**：
+  - 全部第三方 Action 固定完整 40 位 commit SHA 与 `# vX.Y.Z` 版本注释，配套 `.github/renovate.json` 继承 `github>zrr1999/renovate-config`，不在未受 lockfile 或 Renovate 跟踪的脚本中硬编码工具版本；
+  - 所有 `actions/checkout` 显式设 `persist-credentials: false`（需要比对差异或校验证据链时再加 `fetch-depth: 0`）；
+  - 每个 job 显式设置 `timeout-minutes`；
+  - 顶层声明最小 `permissions`（单一读权限工作流设 `contents: read`；多 job 权限不同时顶层设 `permissions: {}`，将 `contents: read`、`pull-requests: read`、`actions: write`、`security-events: write`、`contents: write` 收窄到具体 job）；
+  - `run:` 脚本中禁止直接插值不可信 `${{ github.event.* }}` / `${{ inputs.* }}`，统一先绑定到 `env:` 再用引号包裹 `"$VAR"` 引用；
+  - 写权限、发版或 `push: tags` 工作流显式禁用工具缓存（`cache: "false"`），满足 `zizmor` `cache-poisoning` 规则。
+- **静态审计兜底**：仓库配置 `.github/arbitre.yaml`（`profile: default`），本地与 `ci-static-checks.yml` 运行 `mise run check`（含 `prek` 与 `zizmor`）及离线 `jdx/arbitre`（`online: "false"`）。
+- **必需门禁**：进入 Ruleset 的工作流禁止在顶层使用 `paths-ignore`，末尾提供 `required` 汇总 job 与固定展示名 `All Required Checks Passed (<Domain>)`（见下表）。
+
+### 按仓惯例（存量已工作时不强行改写）
+
+- `ci-*` 是否附加 `push: [main]`、多分支过滤写法，按仓库是否已接入 merge queue 或主干发布需求决定。
+- `concurrency.group` 前缀命名风格（如 `${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}` 或 `ci-static-...`）保持同仓一致即可。
+- 本地复合 Action 调用路径（`$/...` 与 `./.github/actions/...`）：默认优先 `$/...` 以满足严格 `zizmor`，存量已过检查的 `./.github/actions/...` 不必无故批量改写。
+- 既有的工作流职责归属与校验契约（如已有 `cd-*.yml` PR 只读预检、工作流文件与 `name:` 一致性测试、内部构件标识或安全审计 Ruleset 项）不无故搬迁或重构。
 
 ## 工具链锁定与任务入口
 
 - 根目录放 `mise.toml` 与多平台 `mise.lock`（按需覆盖 `linux-x64`、`macos-arm64`），集中锁定本仓使用的 CLI（如 `prek`、`uv`、`node`、`gitleaks`、`lychee`、`osv-scanner`、`ast-grep`）供 Renovate `mise` manager 自动跟踪。锁定 `npm:` 工具时加 `[settings]` 下 `npm.package_manager = "npm"`，避免生成 `.mise/locks/`。
 - `[hooks] postinstall` 在非 CI 自动运行 `prek install --prepare-hooks`；提供 `mise run check` 执行 `mise tasks validate`、`prek validate-config prek.toml` 与 `prek -c prek.toml run --all-files`；原任务脚本迁为 `mise` tasks，本地、hooks 与 CI 复用同一命令。
-- 抽取共享本地 Action `.github/actions/setup-tools/action.yml` 封装固定 commit SHA 的 `jdx/mise-action`（暴露 `install`、`install_args`、`cache`）。仅当工作流配置了 `UV_CACHE_DIR` / `PREK_HOME` 且实际安装对应环境时，才在只读静态检查中额外缓存 `.artifacts/uv-cache` 与 `.artifacts/prek-cache`，避免缓存空目录；涉及写权限、发版或 `push: tags` 的工作流显式设 `cache: "false"`，满足 `zizmor` `cache-poisoning` 规则。本地 Action 调用优先使用 `$/...` 自仓库语法以通过严格 `zizmor`。
+- 抽取共享本地 Action `.github/actions/setup-tools/action.yml` 封装固定 commit SHA 的 `jdx/mise-action`（暴露 `install`、`install_args`、`cache`）。仅当工作流配置了 `UV_CACHE_DIR` / `PREK_HOME` 且实际安装对应环境时，才在只读静态检查中额外缓存 `.artifacts/uv-cache` 与 `.artifacts/prek-cache`，避免缓存空目录。
 
 ## 必需门禁工作流与命名契约
 
@@ -22,14 +48,36 @@
 - **静态检查**：`ci-static-checks.yml` 接入 `setup-tools` 运行 `mise run check`（含 `prek` 与 `zizmor`）和官方 `jdx/arbitre`（`online: "false"`），按语言与风险面增补 CodeQL、依赖漏洞审计（如 OSV-Scanner 或 `cargo-deny`）与文档站严格构建等子 job。
 - **测试作用域与契约边界**：禁止在 `ci-tests.yml` 顶层用 `paths-ignore` 跳过纯文档 PR，否则会卡死 Ruleset。需要跳过耗时测试时增加轻量 `scope` job 计算变更范围（`merge_group` 强制全量；若工作流还监听 `push` 主分支，则计算 `before...after` 提交区间并在零哈希或非祖先提交时回退全量），在 `required` job 调用 `re-actors/alls-green` 前先断言 `scope` 输出与跳过状态一致，避免测试被静默跳过。统一检查名只修改 `required` job 展示名为 `All Required Checks Passed (*)`，须保留仓库既有工作流文件名/`name:` 一致性测试契约、内部构件标识（如 `Rill-preflight`）及可选的安全审计 Ruleset 项（如 CodeQL / Dependency Vulnerabilities）。
 
+## 流水线职责边界与标准 CD 模板
+
+### PR 预检与 Nightly 边界
+
+- **`ci-tests.yml` 与 `cd-*.yml` 分工**：`ci-tests.yml` 负责单元、集成测试与覆盖率；需要构建完整应用包、installer 或发行版预检的仓库，按交付形态在 `cd-*.yml` 保留只读 `pr-build` / 预检 job（无发布凭据、无写权限、`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`），不强行迁入 `ci-tests.yml`。
+- **Nightly 与质量基线**：开启每日定时 Nightly（`schedule`）的发布仓，Nightly 与 Stable 保持一致的签名、公证、核心交付校验与发布前验证链；不靠删减正式验证门禁换取快速发布。耗时极长的全量回归、模糊测试、变异测试、性能基准与严格在线工作流审计（`jdx/arbitre` `online: "strict"`，限 `refs/heads/main`）放到 `ce-*.yml`（`CE - ...`）。
+
+### 受保护分支 CD 发布模板（带签名 / `release` 环境凭据）
+
+1. **触发与并发**：监听 `push: tags: ["v*"]`、可选 `schedule`（Nightly）及 `workflow_dispatch`（含 `version`/`tag` 与可选 `tag_sha` 输入）；并发组按事件与标签/引用隔离，且设 `cancel-in-progress: false`（若同文件含 PR 预检则用 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`），绝不取消正在进行的正式发布或公证等待。
+2. **Tag 转发锁主干**：`push: tags` 触发轻量 `dispatch` job（`if: github.event_name == 'push' && github.event.created && !github.event.deleted`，权限仅 `actions: write`），通过 `gh workflow run <workflow>.yml --ref main` 转发标签名与 `tag_sha`（`github.event.after`），确保只有受保护 `main` 分支能访问 `release` environment 凭据。
+3. **来源校验与演练模式**：`main` 侧的 `source` / `plan` job 核对目标提交在 `main` 祖先链上，并确认 `tag_sha` 指向不可变标签对象；`workflow_dispatch` 留空 `tag_sha` 时进入“只构建、不发布、不改更新源”的演练模式（rehearsal）。
+4. **构建与发布隔离**：`build` job 绑定 `environment: release`，显式关闭缓存，完成签名、公证/装订或 provenance 打包后上传只读 Artifact；独立的 `publish` job（`permissions: contents: write`）再次校验摘要、`ls-remote` 标签未漂移、测试报告完整，先建 Draft Release 并逐项核对远端 SHA-256 摘要，确认无误后再 `--draft=false --verify-tag` 公开（支持重试幂等，拒绝覆盖已公开资产）并快进更新 feed 分支。
+
+## 自托管 Runner（Manifold JIT）规范
+
+- **默认首选托管环境**：普通静态检查、轻量单测、包校验默认使用 GitHub-hosted runner（`ubuntu-latest`、`xcode-27`）。
+- **重算力 / 独占真机场景**：Chromium 引擎编译、原生客户端发布构建与真机性能基准等重任务使用 Manifold JIT runner：
+  - **固定双标签写法**：直接在 `runs-on` 写 `[<pool-label>, "manifold-run-${{ github.run_id }}-${{ github.run_attempt }}"]`，不通过 GitHub 仓库变量传递 runner 标签；
+  - **PR 与主干信任隔离**：PR 只读构建仅调度一次性隔离池（如 `*-pr` 标签），可信主干构建与发版池（如 `manifold-macos-arm64-engine`、`manifold-macos-arm64-node-release`）只允许 `main` 触发；
+  - **整机独占基准排队**：使用 `*-full` 整机池的 `ce-*.yml`（如原生性能基准）在并发组设置 `concurrency: { group: <full-label>, queue: max }`，保证在调度前串行排队；
+  - **离线审计登记**：将工作流用到的所有自托管标签登记到 `.github/arbitre.yaml` 的 `self-hosted-runner.labels`，确保离线 `jdx/arbitre` 通过。
+
 ## 按项目形态删减与扩充流水线
 
-- **按需删减**：纯文档、配置或规则集仓库省略 `ci-tests.yml`（Ruleset 仅要求 `Policy` 与 `Static Checks` 两项）；轻量快速测试仓省略 `scope` job 直接全量执行；不支持 Ruleset 的私有 Free 仓保持相同工作流与 `required` 门禁，方便后续公开接入。
+- **按需删减**：纯文档、配置或规则集仓库省略 `ci-tests.yml`（Ruleset 仅要求 `Policy` 与 `Static Checks` 两项）；轻量快速测试仓省略 `scope` job 直接全量执行；普通开源包（PyPI/crates/npm 等无受保护桌面签名环境）可直接由 tag 触发发布作业，无需套用 `dispatch --ref main`；不支持 Ruleset 的私有 Free 仓保持相同工作流与 `required` 门禁，方便后续公开接入。
 - **按需扩充（不挂 `All Required Checks Passed (*)`，由工作流原生状态或 `needs` 依赖链表达结果）**：
   - `ce-*.yml`（`CE - ...`，定时或手动）：严格在线工作流审计（`jdx/arbitre` `online: "strict"`，限 `refs/heads/main`）、全量 Git 历史密钥扫描、外部链接检查，以及高耗时模糊、变异、回归或性能基准评测；
-  - `cd-*.yml`（`CD - ...`，PR 只读预检 + tag 或定时发布）：多平台构建打包、签名与公证、OIDC 来源证明（如 `packslip`）、安装验收与 Release 发布；凭据与写权限隔离在发布 job，并发组设 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`，不取消正式发版；
+  - `cd-*.yml`（`CD - ...`）：多平台构建打包、签名与公证、OIDC 来源证明（如 `packslip`）、安装验收与 Release 发布；
   - 其他 `policy-*.yml`：如 issue 标签同步、讨论区定期清理，坚持最小权限。
-- **依赖治理**：`.github/renovate.json` 继承 `github>zrr1999/renovate-config`，全部第三方 Action 固定完整 40 位 commit SHA 与版本注释，避免在不受 lockfile 或 Renovate 跟踪的脚本中硬编码工具版本。
 
 ## Ruleset 与存量迁移顺序
 
