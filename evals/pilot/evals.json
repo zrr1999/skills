@@ -385,12 +385,13 @@
     {
       "id": 33,
       "prompt": "我要给一个 macOS 原生应用配一套新的 cd-release.yml，签名证书和公证 API Key 都在 GitHub 的 release environment 里（只允许 main 分支访问），希望推 v* 标签发版、支持演练，并且完全符合我的工作流安全规范。",
-      "expected_output": "按受保护分支 CD 模板编写：push tags 触发仅有 actions: write 的 dispatch job 通过 gh workflow run --ref main 转发标签与 tag_sha；main 侧校验提交祖先和不可变 tag_sha（workflow_dispatch 留空 tag_sha 为只构建不发布的演练）；release environment 与签名公证留在 build job，写权限隔离到 publish job 且显式设 cache: \"false\" 与 cancel-in-progress: false；所有第三方 Action 固定 40 位 SHA、checkout 设 persist-credentials: false、每个 job 设 timeout-minutes、不可信变量经 env 传递。",
+      "expected_output": "按受保护分支 CD 模板编写：工作流必须同时监听 pull_request（在每个 PR 上跑只读无凭据的基础构建打包，跳过签名公证与 publish，保证合入前 CD 基本正确），并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}；正式发版由 push tags 触发仅有 actions: write 的 dispatch job 通过 gh workflow run --ref main 转发标签与 tag_sha；main 侧校验提交祖先和不可变 tag_sha（workflow_dispatch 留空 tag_sha 为只构建不发布的演练）；release environment 签名公证与 publish 写权限仅限 main，关闭缓存（cache: \"false\"）并核对摘要后发布；所有第三方 Action 固定 40 位 SHA、checkout 设 persist-credentials: false、每个 job 设 timeout-minutes、不可信变量经 env 传递。",
       "files": [],
       "expectations": [
-        "使用 push tags -> dispatch (actions: write) -> workflow_dispatch --ref main 将 release environment 凭据锁在 main",
+        "监听 pull_request 在每个 PR 上执行无发布凭据、无写权限的只读基础构建与打包验证，仅跳过正式签名/公证与 publish，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+        "正式发布使用 push tags -> dispatch (actions: write) -> workflow_dispatch --ref main 将 release environment 凭据锁在 main",
         "校验 tag 属于 main 祖先与不可变 tag_sha，并支持 tag_sha 留空作为只构建不发布的演练模式",
-        "正式发布设 cancel-in-progress: false、关闭缓存（cache: \"false\"）、隔离写权限到 publish job 并核对摘要后发布",
+        "正式发布关闭缓存（cache: \"false\"）、不取消进行中的发版、隔离写权限到 publish job 并核对摘要后发布",
         "遵守硬性安全与写法要求：固定 40 位 SHA、persist-credentials: false、timeout-minutes、不可信变量通过 env 传入"
       ]
     },
@@ -404,6 +405,18 @@
         "Manifold 任务使用固定双标签 [<pool>, \"manifold-run-${{ github.run_id }}-${{ github.run_attempt }}\"]，不经仓库变量传递标签",
         "严格隔离 PR 使用的 *-pr 池与可信 main 构建发布池，且 *-full 独占基准设置 concurrency queue: max",
         "在 .github/arbitre.yaml 的 self-hosted-runner.labels 中登记全部自托管标签使离线 arbitre 通过"
+      ]
+    },
+    {
+      "id": 35,
+      "prompt": "为了省 CI 时间，我想把仓库的 cd-release.yml 改成只在推 v* tag 或每日定时触发，PR 阶段就不跑 CD 了；等正式发版的时候再编发布二进制和打包。这样行吗？",
+      "expected_output": "不赞成。按基线硬规范，所有 cd-*.yml 必须监听 pull_request，在每一个 PR 上执行与正式发布同源的只读基础构建、打包与产物校验，仅跳过需要公开副作用或正式发版凭据的 publish/签名公证/更新源写入步骤；目标是保证 PR 合并时 CD 执行的基本正确性已验证，只差最后的公开 Publish。PR 构建应保持只读、无 release 凭据、使用隔离构建池，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}。",
+      "files": [],
+      "expectations": [
+        "明确拒绝把 cd-*.yml 改成仅 tag/定时触发而在 PR 阶段跳过 CD 构建",
+        "明确要求每个 PR 在 cd-*.yml 中跑通基础构建、打包与产物/干跑校验，只跳过 publish/公开释放/正式私钥签名公证等步骤",
+        "解释核心目的：确保 PR 合入时 CD 基本执行正确性已验证，仅余最终 Publish",
+        "明确 PR 基础构建须无发布凭据、无写权限、不绑定 release environment，并设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
       ]
     }
   ]
