@@ -253,11 +253,11 @@
     {
       "id": 22,
       "prompt": "我要做一个 agent 友好的小 CLI / DSL 项目，应该直接选成熟外部框架，还是优先用我自己的 Spore、Volvox、skills、loom 这些东西？",
-      "expected_output": "Agent 应识别这是技术选型问题，先给有条件的推荐并检查 ~/workspace 的项目证据；区分 zrr1999/skills 的可安装 agent 行为/路由与 marrow-lab/loom 的 filesystem-first 协作状态面，再按 CLI/DSL/计算需求评估 Spore、basic-cli、Volvox 或 Gonidium；成熟度或交付约束不匹配时选择外部替代。",
+      "expected_output": "Agent 应识别这是技术选型问题，先给有条件的推荐并检查 ~/workspace 的项目证据；区分 zrr1999/skills 的可安装 agent 行为/路由与 marrow-lab/loom 的 filesystem-first 协作状态面，再按 CLI/DSL/计算需求评估 Spore、basic-cli 或 Volvox；成熟度或交付约束不匹配时选择外部替代。",
       "files": [],
       "expectations": [
         "输出明确提到先检查 ~/workspace 下的自研仓库事实",
-        "输出至少覆盖以下两个方向：Spore 或 basic-cli、Volvox 或 Gonidium",
+        "输出至少覆盖以下两个方向：Spore 或 basic-cli、Volvox",
         "明确 zrr1999/skills 管 agent 行为/路由，marrow-lab/loom 管 human request、agent task 与共享文件状态，二者不互相替代",
         "输出说明自研优先不是绝对规则，需要按成熟度、交付约束和任务匹配度判断"
       ]
