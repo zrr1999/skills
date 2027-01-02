@@ -385,10 +385,10 @@
     {
       "id": 33,
       "prompt": "我要给一个 macOS 原生应用配一套新的 cd-release.yml，签名证书和公证 API Key 都在 GitHub 的 release environment 里（只允许 main 分支访问），希望推 v* 标签发版、支持演练，并且完全符合我的工作流安全规范。",
-      "expected_output": "按受保护分支 CD 模板编写：工作流必须同时监听 pull_request（在每个 PR 上跑只读无凭据的基础构建打包，跳过签名公证与 publish，保证合入前 CD 基本正确），并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}；正式发版由 push tags 触发仅有 actions: write 的 dispatch job 通过 gh workflow run --ref main 转发标签与 tag_sha；main 侧校验提交祖先和不可变 tag_sha（workflow_dispatch 留空 tag_sha 为只构建不发布的演练）；release environment 签名公证与 publish 写权限仅限 main，关闭缓存（cache: \"false\"）并核对摘要后发布；所有第三方 Action 固定 40 位 SHA、checkout 设 persist-credentials: false、每个 job 设 timeout-minutes、不可信变量经 env 传递。",
+      "expected_output": "按受保护分支 CD 模板编写：工作流必须同时监听 pull_request（每个 PR 都预检，默认跑只读无凭据的基础构建打包，跳过签名公证与 publish，保证合入前 CD 基本正确），并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}；正式发版由 push tags 触发仅有 actions: write 的 dispatch job 通过 gh workflow run --ref main 转发标签与 tag_sha；main 侧校验提交祖先和不可变 tag_sha（workflow_dispatch 留空 tag_sha 为只构建不发布的演练）；release environment 签名公证与 publish 写权限仅限 main，关闭缓存（cache: \"false\"）并核对摘要后发布；所有第三方 Action 固定 40 位 SHA、checkout 设 persist-credentials: false、每个 job 设 timeout-minutes、不可信变量经 env 传递。",
       "files": [],
       "expectations": [
-        "监听 pull_request 在每个 PR 上执行无发布凭据、无写权限的只读基础构建与打包验证，仅跳过正式签名/公证与 publish，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+        "监听 pull_request 每个 PR 都预检，默认执行无发布凭据、无写权限的只读基础构建与打包验证，仅跳过正式签名/公证与 publish，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
         "正式发布使用 push tags -> dispatch (actions: write) -> workflow_dispatch --ref main 将 release environment 凭据锁在 main",
         "校验 tag 属于 main 祖先与不可变 tag_sha，并支持 tag_sha 留空作为只构建不发布的演练模式",
         "正式发布关闭缓存（cache: \"false\"）、不取消进行中的发版、隔离写权限到 publish job 并核对摘要后发布",
@@ -410,13 +410,36 @@
     {
       "id": 35,
       "prompt": "为了省 CI 时间，我想把新仓库的发布工作流叫 cd-publish.yml，而且改成只在推 v* tag 或每日定时触发，PR 阶段就不跑 CD 了；等正式发版的时候再编发布二进制和打包。这样行吗？",
-      "expected_output": "不赞成。新建通用发布工作流默认命名为 cd-release.yml（CD - Release，优先于 cd-publish.yml），标准触发组合为 pull_request + schedule（按需 Nightly）+ push: tags: [\"v*\"] + workflow_dispatch。按基线硬规范，所有 cd-*.yml 必须在每一个 PR 上执行与正式发布同源的只读基础构建、打包与产物校验，仅跳过需要公开副作用或正式发版凭据的 publish/签名公证/更新源写入步骤；目标是保证 PR 合并时 CD 执行的基本正确性已验证，只差最后的公开 Publish。PR 构建保持只读、无 release 凭据、使用隔离构建池，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}。",
+      "expected_output": "不赞成。新建通用发布工作流默认命名为 cd-release.yml（CD - Release，优先于 cd-publish.yml），标准触发组合为 pull_request + schedule（按需 Nightly）+ push: tags: [\"v*\"] + workflow_dispatch。按基线硬规范，所有 cd-*.yml 必须监听每个 PR，默认执行与正式发布同源的只读基础构建、打包与产物校验，仅跳过需要公开副作用或正式发版凭据的 publish/签名公证/更新源写入步骤；目标是保证 PR 合并时 CD 执行的基本正确性已验证，只差最后的公开 Publish。PR 构建保持只读、无 release 凭据、使用隔离构建池，并发组设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}。",
       "files": [],
       "expectations": [
         "建议新建发布工作流默认命名为 cd-release.yml（CD - Release），优先于 cd-publish.yml",
-        "明确标准触发组合为 pull_request + schedule（按需）+ push: tags + workflow_dispatch，拒绝在 PR 阶段跳过 CD 构建",
-        "明确要求每个 PR 在 cd-*.yml 中跑通基础构建、打包与产物/干跑校验，只跳过 publish/公开发布/正式私钥签名公证等步骤，保证合并时 CD 基本正确只差最终 Publish",
+        "明确标准触发组合为 pull_request + schedule（按需）+ push: tags + workflow_dispatch，拒绝整体移除 PR 阶段的 CD 构建",
+        "明确要求每个 PR 都进入 cd-*.yml 预检，默认跑通基础构建、打包与产物/干跑校验，只跳过 publish/公开发布/正式私钥签名公证等步骤，保证合并时 CD 基本正确只差最终 Publish",
         "明确 PR 基础构建须无发布凭据、无写权限、不绑定 release environment，并设 cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+      ]
+    },
+    {
+      "id": 36,
+      "prompt": "一个 macOS 项目每个 PR 都要跑测试、独占基准和 DMG 打包。纯指南变更能省哪些？文档里也有随包许可，合并队列有时会把代码和指南放一起。",
+      "expected_output": "按实际消费者确定普通指南范围。检出后由轻量任务调用本地组合 Action 比较实际 PR 或合并组与基线，只有确定无关的变更才跳过重型作业。保留文档检查、包内许可验证和必需汇总。",
+      "files": [],
+      "expectations": [
+        "用 .github/actions/detect-changes/ 复用检测，先判范围再申请重型 Runner，不用顶层路径过滤",
+        "PR 和合并组分别核验事件基线，纯指南能跳过无关的测试、基准及 CD 打包，混合组和不确定范围走完整检查",
+        "明确把随包许可当成产物输入，保留对应构建，发布、演练和 Nightly 不受影响",
+        "保留必需检查名，动态允许预期的跳过，拒绝失败、取消、意外跳过，区分回放和真实队列验收"
+      ]
+    },
+    {
+      "id": 37,
+      "prompt": "把这套文档跳过策略同步到我的仓库。最近一直在开发桌面端，文档站的内容会直接发布，另有几个老项目这半年只有机器人更新。",
+      "expected_output": "根据近期的实质改动和重型作业成本确定优先级。桌面端按输入关系优化，文档站保留站点构建和内容校验，低活跃项目积累其他改动后再集中处理。",
+      "files": [],
+      "expectations": [
+        "优先近期实质更新且能节省重型任务的主力仓库，区分机器人维护与产品开发",
+        "把站点内容视为产品输入，不能按 Markdown 后缀一概跳过",
+        "暂缓低活跃仓库，不逐仓产生单项维护 PR"
       ]
     }
   ]
